@@ -1,0 +1,82 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  Users, Link2, Bot, Megaphone, Network, IdCard, FileSignature, Receipt, Mail, CreditCard, Store,
+} from "lucide-react";
+
+export type ProductId =
+  | "crm" | "link_bio" | "chatbot" | "marketing"
+  | "erp" | "rh" | "assinatura_docs" | "recebimento"
+  | "email_api" | "payments_api" | "marketplace";
+
+export interface ProductTab { slug: string; label: string }
+
+export interface ProductDef {
+  id: ProductId;
+  name: string;
+  icon: LucideIcon;
+  color: string;
+  ready: boolean;
+  tabs: ProductTab[];
+  pitch: string;
+}
+
+const soonTabs: ProductTab[] = [];
+
+export const PRODUCTS: Record<ProductId, ProductDef> = {
+  crm: { id: "crm", name: "CRM de Vendas", icon: Users, color: "#38BDF8", ready: false, tabs: soonTabs, pitch: "Funil de vendas, pipeline e follow-ups automáticos." },
+  link_bio: {
+    id: "link_bio", name: "Link na Bio", icon: Link2, color: "#818CF8", ready: true,
+    pitch: "Sua vitrine na bio com catálogo e PIX.",
+    tabs: [
+      { slug: "painel", label: "Painel" }, { slug: "minha-pagina", label: "Minha página" },
+      { slug: "links", label: "Links & Catálogo" }, { slug: "aparencia", label: "Aparência" },
+      { slug: "metricas", label: "Métricas" }, { slug: "assinatura", label: "Assinatura" },
+    ],
+  },
+  chatbot: {
+    id: "chatbot", name: "Atendimento Chatbot", icon: Bot, color: "#10B981", ready: true,
+    pitch: "Bot de atendimento com fluxos visuais para WhatsApp e Webchat.",
+    tabs: [
+      { slug: "painel", label: "Painel" }, { slug: "fluxos", label: "Fluxos" },
+      { slug: "simulador", label: "Simulador" }, { slug: "conexoes", label: "Conexões" },
+      { slug: "metricas", label: "Métricas" }, { slug: "assinatura", label: "Assinatura" },
+    ],
+  },
+  marketing: {
+    id: "marketing", name: "Marketing Digital", icon: Megaphone, color: "#F472B6", ready: true,
+    pitch: "Conecte redes, planeje e agende postagens.",
+    tabs: [
+      { slug: "painel", label: "Painel" }, { slug: "redes", label: "Redes sociais" },
+      { slug: "calendario", label: "Calendário" }, { slug: "metricas", label: "Métricas" },
+      { slug: "assinatura", label: "Assinatura" },
+    ],
+  },
+  erp: { id: "erp", name: "ERP", icon: Network, color: "#38BDF8", ready: false, tabs: soonTabs, pitch: "Estoque, financeiro e notas em um só lugar." },
+  rh: { id: "rh", name: "RH", icon: IdCard, color: "#F87171", ready: false, tabs: soonTabs, pitch: "Ponto, folha e gestão de colaboradores." },
+  assinatura_docs: {
+    id: "assinatura_docs", name: "Assinatura de Documentos", icon: FileSignature, color: "#2DD4BF", ready: true,
+    pitch: "Assinatura eletrônica com protocolo e Currículo Europeu.",
+    tabs: [
+      { slug: "painel", label: "Painel" }, { slug: "documentos", label: "Documentos" },
+      { slug: "curriculo", label: "Currículo Europeu" }, { slug: "metricas", label: "Métricas" },
+      { slug: "assinatura", label: "Assinatura" },
+    ],
+  },
+  recebimento: { id: "recebimento", name: "Recebimentos", icon: Receipt, color: "#34D399", ready: false, tabs: soonTabs, pitch: "Cobranças recorrentes, boletos e conciliação." },
+  email_api: { id: "email_api", name: "Email API", icon: Mail, color: "#FBBF24", ready: false, tabs: soonTabs, pitch: "Envio transacional via api.xesma.com." },
+  payments_api: { id: "payments_api", name: "Payments API", icon: CreditCard, color: "#2DD4BF", ready: false, tabs: soonTabs, pitch: "Checkout multi-moeda via api.xesma.com." },
+  marketplace: { id: "marketplace", name: "Marketplace", icon: Store, color: "#C084FC", ready: false, tabs: soonTabs, pitch: "Integrações e apps de parceiros." },
+};
+
+export const CATEGORIES: { name: string; color: string; items: ProductId[] }[] = [
+  { name: "Vendas e presença digital", color: "#FBBF24", items: ["crm", "link_bio", "chatbot", "marketing"] },
+  { name: "Gestão da empresa", color: "#38BDF8", items: ["erp", "rh", "assinatura_docs", "recebimento"] },
+  { name: "APIs para desenvolvedores", color: "#C084FC", items: ["email_api", "payments_api", "marketplace"] },
+];
+
+export const BRAND = {
+  name: "xesma",
+  domain: "xesma.com",
+  api: "api.xesma.com",
+  logo: "https://customer-assets-lqy194kg.emergentagent.net/job_8589938c-5836-49fb-9e5c-2d1ba61c10a5/artifacts/7f1bcab7de601848_Logotipofavi.png",
+};

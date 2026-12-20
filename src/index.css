@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/sora";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: 'Space Grotesk Variable', sans-serif;
+    --font-sans: 'Plus Jakarta Sans Variable', sans-serif;
+    --font-mono: 'JetBrains Mono Variable', monospace;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --color-page: var(--x-page);
+    --color-alt: var(--x-alt);
+    --color-panel: var(--x-panel);
+    --color-elevated: var(--x-elevated);
+    --color-line: var(--x-line);
+    --color-line-2: var(--x-line-2);
+    --color-emerald: #10B981;
+    --color-activity: var(--x-activity);
+    --color-statusbar: var(--x-statusbar);
+    --color-accent-bar: var(--x-accent);
+    --font-display: 'Sora Variable', sans-serif;
+    --color-cyan: #0097B2;
+    --color-sky: #38BDF8;
+    --color-dim: var(--x-dim);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+    --animate-rise: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    --animate-pulse-dot: pulse-dot 2.4s ease-in-out infinite;
+}
+
+
+/* Workbench themes (VS Code style). Dark+ is the default. */
+:root, [data-theme="dark"] {
+    --x-page: #1E1E1E; --x-alt: #1E1E1E; --x-panel: #252526; --x-elevated: #2D2D30;
+    --x-line: #2B2B2B; --x-line-2: #3C3C3C; --x-dim: #9D9D9D;
+    --x-activity: #333333; --x-statusbar: #007ACC; --x-accent: #0097B2;
+}
+[data-theme="xesma"] {
+    --x-page: #0D1117; --x-alt: #11161D; --x-panel: #161B22; --x-elevated: #1C2128;
+    --x-line: #21262D; --x-line-2: #30363D; --x-dim: #8B949E;
+    --x-activity: #0B0F14; --x-statusbar: #0097B2; --x-accent: #10B981;
+}
+[data-theme="hc"] {
+    --x-page: #000000; --x-alt: #000000; --x-panel: #000000; --x-elevated: #0A0A0A;
+    --x-line: #6FC3DF; --x-line-2: #F38518; --x-dim: #E0E0E0;
+    --x-activity: #000000; --x-statusbar: #000000; --x-accent: #F38518;
+}
+:focus-visible { outline: 2px solid #22D3EE; outline-offset: 2px; }
+
+@keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse-dot {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+    50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
+}
+
+:root, .dark {
+    --background: #0D1117;
+    --foreground: #F0F6FC;
+    --card: #161B22;
+    --card-foreground: #F0F6FC;
+    --popover: #1C2128;
+    --popover-foreground: #F0F6FC;
+    --primary: #10B981;
+    --primary-foreground: #04130D;
+    --secondary: #21262D;
+    --secondary-foreground: #E6EDF3;
+    --muted: #161B22;
+    --muted-foreground: #8B949E;
+    --accent: #21262D;
+    --accent-foreground: #F0F6FC;
+    --destructive: #F85149;
+    --border: #21262D;
+    --input: #30363D;
+    --ring: #0097B2;
+    --chart-1: #10B981;
+    --chart-2: #0097B2;
+    --chart-3: #38BDF8;
+    --chart-4: #F59E0B;
+    --chart-5: #A855F7;
+    --radius: 0.625rem;
+    --sidebar: #161B22;
+    --sidebar-foreground: #E6EDF3;
+    --sidebar-primary: #0097B2;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #0D1117;
+    --sidebar-accent-foreground: #38BDF8;
+    --sidebar-border: #21262D;
+    --sidebar-ring: #0097B2;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    color-scheme: dark;
+    }
+  h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.02em; }
+}
+
+.scroll-thin { scrollbar-width: thin; scrollbar-color: #30363D transparent; }
+.font-signature { font-family: "Brush Script MT", "Segoe Script", cursive; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  .print-area, .print-area * { visibility: visible !important; }
+  .print-area { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; }
+  @page { size: A4; margin: 12mm; }
+}
