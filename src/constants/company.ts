@@ -5,7 +5,7 @@
 export const COMPANY = {
   brand: "xesma",
   legalName: "Xesma Tecnologia Ltda",
-  taxId: "[CNPJ / NIF]",
+  taxId: "53.453.430/0001-25.",
   address: "Calle Gran Vía, 12, Planta 3, 28013 Madrid, Espanha",
   contactEmail: "contato@xesma.com",
   privacyEmail: "privacidade@xesma.com",
