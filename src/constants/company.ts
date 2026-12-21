@@ -4,11 +4,11 @@
  */
 export const COMPANY = {
   brand: "xesma",
-  legalName: "[Razão social da empresa]",
+  legalName: "Xesma Tecnologia Ltda",
   taxId: "[CNPJ / NIF]",
-  address: "[Endereço completo da sede]",
-  contactEmail: "[contato@xesma.com]",
-  privacyEmail: "[privacidade@xesma.com]",
+  address: "Calle Gran Vía, 12, Planta 3, 28013 Madrid, Espanha",
+  contactEmail: "contato@xesma.com",
+  privacyEmail: "privacidade@xesma.com",
   dpo: "[Nome do encarregado de dados (DPO)]",
   site: "xesma.com",
   lastUpdate: "20/12/2026",
