@@ -9,7 +9,7 @@ export const COMPANY = {
   address: "Calle Gran Vía, 12, Planta 3, 28013 Madrid, Espanha",
   contactEmail: "contato@xesma.com",
   privacyEmail: "privacidade@xesma.com",
-  dpo: "[Nome do encarregado de dados (DPO)]",
+  dpo: "xesma",
   site: "xesma.com",
   lastUpdate: "20/12/2026",
 };
