@@ -303,7 +303,7 @@ function DocViewer({ doc, onClose, onChange }: { doc: ApiDoc | null; onClose: ()
                 <Button onClick={async () => { try { await sendForSignature(doc.id); onChange(); } catch (e) { toast.error(errorMessage(e)); } }} data-testid="docs-send"><Send className="size-4" /> Enviar para assinatura</Button>
               )}
               {doc.stage === "assinado" && (
-                <Button variant="outline" onClick><a href={`/verificar/${doc.protocol}`} target="_blank" rel="noreferrer" data-testid="docs-verify-link"><ShieldCheck className="size-4" /> Página de verificação</a></Button>
+               <a href={`/verificar/${doc.protocol}`} target="_blank" rel="noreferrer" data-testid="docs-verify-link" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-sm font-medium text-white hover:bg-white/5"><ShieldCheck className="size-4" /> Página de verificação</a>
               )}
               <Button variant="outline" onClick={() => download(doc)} data-testid="docs-viewer-download"><Download className="size-4" /> Baixar PDF{doc.final_file_id ? " assinado" : ""}</Button>
             </div>
