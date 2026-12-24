@@ -58,7 +58,7 @@ export default function SignPage() {
           {done.completed ? " Todos assinaram: o documento foi concluído." : " Os demais signatários ainda vão assinar."}
         </p>
         <p className="text-xs text-dim">Protocolo {done.protocol}</p>
-        <Button variant="outline" onClick><Link to={`/verificar/${done.protocol}`} data-testid="sign-done-verify"><ShieldCheck className="size-4" /> Verificar documento</Link></Button>
+        <Link to={`/verificar/${done.protocol}`} data-testid="sign-done-verify" className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-sm font-medium text-white hover:bg-white/5"><ShieldCheck className="size-4" /> Verificar documento</Link>
       </Panel>,
     );
   }
