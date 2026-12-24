@@ -34,7 +34,9 @@ function ProfileGate() {
     queryFn: () => apiGet<Profile>("/me"),
     retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
   });
-  if (me.isError && me.error instanceof ApiError && me.error.status === 404) return <Navigate to="/onboarding" replace />;
+  const admin = useQuery({ queryKey: ["admin-check"], queryFn: () => apiGet<{ is_admin: boolean }>("/admin/check"), staleTime: 300_000 });
+  if (admin.data?.is_admin) return <Navigate to="/admin" replace />;
+  if (me.isError && me.error instanceof ApiError && me.error.status === 404) return admin.data ? <Navigate to="/onboarding" replace /> : null;
   if (!me.data)
     return (
       <div className="flex min-h-screen items-center justify-center bg-page" data-testid="app-loading">

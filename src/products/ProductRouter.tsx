@@ -10,12 +10,14 @@ import LinkBioModule from "./link_bio/LinkBioModule";
 import ChatbotModule from "./chatbot/ChatbotModule";
 import MarketingModule from "./marketing/MarketingModule";
 import DocsModule from "./assinatura_docs/DocsModule";
+import EmailApiModule from "./email_api/EmailApiModule";
 
 const MODULES: Partial<Record<ProductId, (p: { tab: string }) => React.ReactNode>> = {
   link_bio: LinkBioModule,
   chatbot: ChatbotModule,
   marketing: MarketingModule,
   assinatura_docs: DocsModule,
+  email_api: EmailApiModule,
 };
 
 export default function ProductRouter() {
@@ -25,7 +27,7 @@ export default function ProductRouter() {
   const product = PRODUCTS[productId as ProductId];
   if (!product || !product.ready) return <Navigate to="/app" replace />;
   const id = product.id;
-  if (!product.tabs.some((t) => t.slug === tab)) return <Navigate to={`/app/${id}/painel`} replace />;
+  if (!product.tabs.some((t) => t.slug === tab)) return <Navigate to={`/app/${id}/${product.tabs[0].slug}`} replace />;
   if (!loaded) return <p className="text-dim">Carregando…</p>;
   if (tab === "assinatura") return <SubscriptionTab product={id} />;
 

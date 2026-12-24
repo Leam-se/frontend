@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, Eye, Image as ImageIcon, MousePointerClick, Plus, Trash2, Upload, Users, Youtube, Link2, FileInput, ShoppingBag } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, Image as ImageIcon, MousePointerClick, Plus, Trash2, Upload, Users, Youtube, Link2, FileInput, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Kanban } from "@/components/common/Kanban";
 import { EmptyState, PageHeader, Panel, ProBadge, ProGate, StatCard, fieldCls } from "@/components/common/ui";
@@ -10,6 +10,9 @@ import { uid } from "@/hooks/useLocalStore";
 import { readImage } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { BioPreview } from "./BioPreview";
+import { publicUrl, useBioSync } from "./sync";
+import { apiPatch } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
 import { NETWORKS, PRESETS, newPage, usePageOps, type BioStage, type BlockType, type BioPage } from "./store";
 
 const STAGES = [
@@ -19,11 +22,42 @@ const STAGES = [
   { id: "pausada", title: "Pausada", color: "#FBBF24" },
 ];
 
+function copyText(text: string) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  const ok = document.execCommand("copy");
+  ta.remove();
+  return ok ? Promise.resolve() : Promise.reject(new Error("copy"));
+}
+
+function PublicLinkActions({ slug, stage }: { slug: string; stage: BioStage }) {
+  const url = publicUrl(slug);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size="sm" variant="outline" onClick={() => copyText(url).then(() => toast.success("Link copiado!"), () => toast.error("Não foi possível copiar"))} data-testid="bio-copy-link">
+        <Copy className="size-3.5" /> Copiar link
+      </Button>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-2 px-3 text-sm text-white transition-colors hover:border-cyan" data-testid="bio-open-public">
+        <ExternalLink className="size-3.5" /> Ver página pública
+      </a>
+      {stage === "pausada" && <span className="text-xs text-amber-300">Pausada: visitantes não veem a página</span>}
+    </div>
+  );
+}
+
 export default function LinkBioModule({ tab }: { tab: string }) {
   const { planOf } = useSubscriptions();
   const pro = planOf("link_bio") === "pro";
   const ops = usePageOps();
   const { store, setStore, page } = ops;
+  useBioSync();
 
   const Header = ({ title, subtitle }: { title: string; subtitle: string }) => (
     <PageHeader
@@ -89,11 +123,9 @@ export default function LinkBioModule({ tab }: { tab: string }) {
         <div className="xl:sticky xl:top-4 xl:self-start">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium text-white">Pré-visualização</p>
-            <Button size="sm" variant="outline" onClick={() => { ops.update({ views: page.views + 1 }); toast.success("Visita registrada na página"); }} data-testid="bio-simulate-visit">
-              <Eye className="size-3.5" /> Simular visita
-            </Button>
+            <PublicLinkActions slug={page.slug} stage={page.stage} />
           </div>
-          <BioPreview page={page} setStore={setStore} pro={pro} />
+          <BioPreview page={page} pro={pro} />
         </div>
       </div>
     </>
@@ -202,6 +234,7 @@ const BLOCKS: { type: BlockType; label: string; icon: typeof Link2; pro: boolean
 
 function LinksEditor({ ops, pro }: { ops: Ops; pro: boolean }) {
   const { page, update, store, setStore } = ops;
+  const qc = useQueryClient();
   const setBlock = (id: string, patch: Partial<BioPage["blocks"][number]>) => update({ blocks: page.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b)) });
   const [item, setItem] = useState({ title: "", description: "", price: "", image: "" });
   const orders = store.orders.filter((o) => o.pageId === page.id);
@@ -297,7 +330,7 @@ function LinksEditor({ ops, pro }: { ops: Ops; pro: boolean }) {
                   {o.status === "pago" ? (
                     <span className="rounded-md bg-emerald/15 px-2 py-0.5 text-xs text-emerald">Pago</span>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => setStore((s) => ({ ...s, orders: s.orders.map((x) => (x.id === o.id ? { ...x, status: "pago" } : x)) }))} data-testid={`bio-order-confirm-${o.id}`}>
+                    <Button size="sm" variant="outline" onClick={() => apiPatch(`/bio/orders/${o.id}`).then(() => { setStore((s) => ({ ...s, orders: s.orders.map((x) => (x.id === o.id ? { ...x, status: "pago" } : x)) })); qc.invalidateQueries({ queryKey: ["bio-state"] }); toast.success("Pagamento confirmado"); })} data-testid={`bio-order-confirm-${o.id}`}>
                       Confirmar PIX
                     </Button>
                   )}

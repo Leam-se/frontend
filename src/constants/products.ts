@@ -16,6 +16,8 @@ export interface ProductDef {
   icon: LucideIcon;
   color: string;
   ready: boolean;
+  /** Pay-per-use product: always active, no subscription plans. */
+  usageBased?: boolean;
   tabs: ProductTab[];
   pitch: string;
 }
@@ -57,13 +59,23 @@ export const PRODUCTS: Record<ProductId, ProductDef> = {
     id: "assinatura_docs", name: "Assinatura de Documentos", icon: FileSignature, color: "#2DD4BF", ready: true,
     pitch: "Assinatura eletrônica com protocolo e Currículo Europeu.",
     tabs: [
-      { slug: "painel", label: "Painel" }, { slug: "documentos", label: "Documentos" },
-      { slug: "curriculo", label: "Currículo Europeu" }, { slug: "metricas", label: "Métricas" },
+      { slug: "painel", label: "Painel" }, { slug: "documentos", label: "Meus Documentos" },
+      { slug: "assinados", label: "Documentos Assinados" }, { slug: "curriculos", label: "Meus Currículos" },
+      { slug: "metricas", label: "Métricas" },
       { slug: "assinatura", label: "Assinatura" },
     ],
   },
   recebimento: { id: "recebimento", name: "Recebimentos", icon: Receipt, color: "#34D399", ready: false, tabs: soonTabs, pitch: "Cobranças recorrentes, boletos e conciliação." },
-  email_api: { id: "email_api", name: "Email API", icon: Mail, color: "#FBBF24", ready: false, tabs: soonTabs, pitch: "Envio transacional via api.xesma.com." },
+  email_api: {
+    id: "email_api", name: "Email API", icon: Mail, color: "#FBBF24", ready: true, usageBased: true,
+    pitch: "Envio transacional com domínios próprios. 1º domínio grátis, depois pague pelo uso.",
+    tabs: [
+      { slug: "email", label: "Email" }, { slug: "metricas", label: "Métricas" }, { slug: "inboxes", label: "Inboxes" },
+      { slug: "automations", label: "Automations" }, { slug: "domains", label: "Domains" }, { slug: "logs", label: "Logs" },
+      { slug: "api-keys", label: "API Keys" }, { slug: "webhooks", label: "Webhooks" },
+      { slug: "faturamento", label: "Consumo e fatura" }, { slug: "docs", label: "Documentação" },
+    ],
+  },
   payments_api: { id: "payments_api", name: "Payments API", icon: CreditCard, color: "#2DD4BF", ready: false, tabs: soonTabs, pitch: "Checkout multi-moeda via api.xesma.com." },
   marketplace: { id: "marketplace", name: "Marketplace", icon: Store, color: "#C084FC", ready: false, tabs: soonTabs, pitch: "Integrações e apps de parceiros." },
 };

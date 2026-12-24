@@ -27,7 +27,7 @@ export const PRESETS: Record<string, Omit<BioTheme, "preset">> = {
 
 export function newPage(n: number): BioPage {
   return {
-    id: uid(), slug: n === 1 ? "minha-marca" : `pagina-${n}`, title: n === 1 ? "Minha Marca" : `Página ${n}`,
+    id: uid(), slug: `${n === 1 ? "minha-marca" : `pagina-${n}`}-${uid().slice(0, 5).toLowerCase()}`, title: n === 1 ? "Minha Marca" : `Página ${n}`,
     bio: "Bem-vindo! Confira meus links e produtos.", avatar: "",
     theme: { ...PRESETS.Noite, preset: "Noite" },
     socials: [{ id: uid(), network: "instagram", url: "https://instagram.com/minhamarca" }],

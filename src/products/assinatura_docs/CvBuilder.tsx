@@ -1,24 +1,21 @@
 import { useState } from "react";
-import { Mail, MapPin, Phone, Globe, Plus, Printer, Trash2, Upload, X, Cake, Flag } from "lucide-react";
+import { Mail, MapPin, Phone, Globe, Plus, Trash2, Upload, X, Cake, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, fieldCls } from "@/components/common/ui";
 import { uid } from "@/hooks/useLocalStore";
 import { readImage } from "@/lib/media";
 import { cn } from "@/lib/utils";
-import { LEVELS, useDocsStore, type CvData, type CvLanguage, type Level } from "./store";
+import { LEVELS, type CvData, type CvLanguage, type Level } from "./store";
 
 const EU_BLUE = "#0E4194";
 
-export function CvBuilder() {
-  const [store, setStore] = useDocsStore();
-  const cv = store.cv;
-  const set = (patch: Partial<CvData>) => setStore((s) => ({ ...s, cv: { ...s.cv, ...patch } }));
+export function CvBuilder({ cv, set, title, actions }: { cv: CvData; set: (patch: Partial<CvData>) => void; title: string; actions?: React.ReactNode }) {
   const [skill, setSkill] = useState("");
   const [digital, setDigital] = useState("");
 
   return (
     <>
-      <PageHeader title="Currículo Europeu" subtitle="Modelo inspirado no Europass. Preencha à esquerda e exporte em PDF." actions={<Button onClick={() => window.print()} data-testid="cv-print"><Printer className="size-4" /> Imprimir / Salvar PDF</Button>} />
+      <PageHeader title={title} subtitle="Modelo inspirado no Europass. Preencha à esquerda e exporte em PDF." actions={actions} />
       <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="space-y-4">
           <Panel>
@@ -163,7 +160,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function CvPreview({ cv }: { cv: CvData }) {
+export function CvPreview({ cv }: { cv: CvData }) {
   return (
     <div className="print-area mx-auto w-full max-w-[794px] bg-white p-8 text-[#1A1A1A] shadow-[0_20px_60px_rgba(0,0,0,0.5)]" style={{ fontFamily: "'Plus Jakarta Sans Variable', Arial, sans-serif" }} data-testid="cv-preview">
       <header className="flex items-start gap-5 border-b-4 pb-4" style={{ borderColor: EU_BLUE }}>

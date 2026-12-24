@@ -40,7 +40,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const subOf = (id: ProductId) => subs.find((s) => s.product === id && s.status === "active");
   const statusOf = (id: ProductId): ProductStatus => {
     if (!PRODUCTS[id].ready) return "soon";
-    if (id === "link_bio" || subOf(id)) return "active";
+    if (id === "link_bio" || PRODUCTS[id].usageBased || subOf(id)) return "active";
     return "available";
   };
   const planOf = (id: ProductId) => subOf(id)?.plan_id ?? (id === "link_bio" ? "free" : null);

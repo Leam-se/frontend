@@ -13,6 +13,10 @@ import Terms from "@/pages/legal/Terms";
 import Cookies from "@/pages/legal/Cookies";
 import Refund from "@/pages/legal/Refund";
 import { CookieBanner } from "@/components/site/CookieBanner";
+import AdminPage from "@/pages/admin/AdminPage";
+import SignPage from "@/pages/SignPage";
+import VerifyPage from "@/pages/VerifyPage";
+import PublicBio from "@/pages/PublicBio";
 import Support from "@/pages/Support";
 import ProductRouter from "@/products/ProductRouter";
 
@@ -33,6 +37,11 @@ export default function App() {
           <Route path="/app/:productId" element={<ProductRouter />} />
           <Route path="/app/:productId/:tab" element={<ProductRouter />} />
         </Route>
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/p/:slug" element={<PublicBio />} />
+        <Route path="/assinar/:token" element={<SignPage />} />
+        <Route path="/verificar" element={<VerifyPage />} />
+        <Route path="/verificar/:protocol" element={<VerifyPage />} />
         <Route path="/privacidade" element={<Privacy />} />
         <Route path="/termos" element={<Terms />} />
         <Route path="/cookies" element={<Cookies />} />

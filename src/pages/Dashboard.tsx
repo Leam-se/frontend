@@ -9,7 +9,11 @@ import { Kanban } from "@/components/common/Kanban";
 import { useBioStore } from "@/products/link_bio/store";
 import { useChatStore } from "@/products/chatbot/store";
 import { useMktStore } from "@/products/marketing/store";
-import { useDocsStore } from "@/products/assinatura_docs/store";
+import { useQuery } from "@tanstack/react-query";
+import { apiGet, apiPost } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { errorMessage } from "@/shared/SubscriptionContext";
+import type { ApiDoc } from "@/products/assinatura_docs/api";
 
 const COLS = [
   { id: "entrada", title: "Entrada", color: "#22D3EE" },
@@ -27,7 +31,9 @@ export default function Dashboard() {
   const [bio, setBio] = useBioStore();
   const [chat, setChat] = useChatStore();
   const [mkt, setMkt] = useMktStore();
-  const [docs, setDocs] = useDocsStore();
+  const docsQ = useQuery({ queryKey: ["docs"], queryFn: () => apiGet<ApiDoc[]>("/docs"), enabled: statusOf("assinatura_docs") === "active" });
+  const docs = { docs: docsQ.data ?? [] };
+  const qc = useQueryClient();
   const on = (p: ProductId) => statusOf(p) === "active";
 
   const cards: Card[] = [
@@ -35,7 +41,7 @@ export default function Dashboard() {
     ...bio.orders.map((o) => ({ id: `o-${o.id}`, product: "link_bio" as const, title: `Pedido: ${o.title}`, sub: o.buyer, col: o.status === "pago" ? "concluido" : "andamento", to: "/app/link_bio/links" })),
     ...(on("chatbot") ? chat.leads.map((l) => ({ id: `c-${l.id}`, product: "chatbot" as const, title: l.name, sub: l.message, col: l.stage === "novo" ? "entrada" : l.stage === "concluido" ? "concluido" : "andamento", to: "/app/chatbot/painel" })) : []),
     ...(on("marketing") ? mkt.posts.map((p) => ({ id: `m-${p.id}`, product: "marketing" as const, title: p.title || "Post", sub: p.scheduledAt ? new Date(p.scheduledAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "sem data", col: p.stage === "ideias" ? "entrada" : p.stage === "publicado" ? "concluido" : "andamento", to: "/app/marketing/painel" })) : []),
-    ...(on("assinatura_docs") ? docs.docs.map((d) => ({ id: `d-${d.id}`, product: "assinatura_docs" as const, title: d.title, sub: `${d.signers.filter((s) => s.signedAt).length}/${d.signers.length} assinaturas`, col: d.stage === "rascunho" ? "entrada" : d.stage === "assinado" ? "concluido" : "andamento", to: "/app/assinatura_docs/painel" })) : []),
+    ...(on("assinatura_docs") ? docs.docs.map((d) => ({ id: `d-${d.id}`, product: "assinatura_docs" as const, title: d.title, sub: `${d.signers.filter((s) => s.signed).length}/${d.signers.length} assinaturas`, col: d.stage === "rascunho" ? "entrada" : d.stage === "assinado" ? "concluido" : "andamento", to: "/app/assinatura_docs/painel" })) : []),
   ];
 
   // Moving a unified card updates the stage in its source product.
@@ -56,13 +62,8 @@ export default function Dashboard() {
       const stage = ({ entrada: "ideias", andamento: "criacao", concluido: "publicado" } as const)[col];
       setMkt((s) => ({ ...s, posts: s.posts.map((p) => (p.id === id ? { ...p, stage } : p)) }));
     } else if (kind === "d") {
-      const d = docs.docs.find((x) => x.id === id);
-      if (!d) return;
-      if (d.stage === "assinado") return toast.error("Documentos assinados não podem mudar de etapa");
-      if (col === "concluido") return toast.error("Todos os signatários precisam assinar primeiro");
-      if (col === "andamento" && d.signers.some((x) => !x.name || !x.email)) return toast.error("Preencha nome e e-mail dos signatários");
-      const stage = col === "entrada" ? "rascunho" : "aguardando";
-      setDocs((s) => ({ ...s, docs: s.docs.map((x) => (x.id === id ? { ...x, stage } : x)) }));
+      if (col !== "andamento") return toast.info("Documentos mudam de etapa ao serem assinados ou expirarem");
+      apiPost(`/docs/${id}/send`).then(() => { qc.invalidateQueries({ queryKey: ["docs"] }); toast.success("Enviado para assinatura"); }, (e) => toast.error(errorMessage(e)));
     }
   };
 

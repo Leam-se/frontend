@@ -17,17 +17,21 @@ const ICONS: Record<string, typeof Globe> = {
   linkedin: Linkedin, x: AtSign, telegram: Send, pinterest: Pin, site: Globe,
 };
 
-export function BioPreview({ page, setStore, pro }: { page: BioPage; setStore: (fn: (s: BioStore) => BioStore) => void; pro: boolean }) {
+/** Public-page actions. Without them (owner's editor preview) nothing is recorded as a metric. */
+export interface BioActions {
+  click: (blockId: string) => void;
+  lead: (l: { name: string; email: string; phone: string }) => Promise<void>;
+  order: (o: { item_id: string; buyer: string; txid: string }) => Promise<void>;
+}
+
+export function BioPreview({ page, pro, actions }: { page: BioPage; pro: boolean; actions?: BioActions }) {
   const t = page.theme;
   const [buy, setBuy] = useState<CatalogItem | null>(null);
   const bg = t.gradient ? `linear-gradient(160deg, ${t.bg1}, ${t.bg2})` : t.bg1;
   const btn = { background: t.button, color: t.buttonText };
 
   const click = (blockId: string, url: string) => {
-    setStore((s) => ({
-      ...s,
-      pages: s.pages.map((p) => (p.id === page.id ? { ...p, blocks: p.blocks.map((b) => (b.id === blockId ? { ...b, clicks: b.clicks + 1 } : b)) } : p)),
-    }));
+    actions?.click(blockId);
     const safe = safeUrl(url);
     if (safe) window.open(safe, "_blank", "noopener");
   };
@@ -67,7 +71,7 @@ export function BioPreview({ page, setStore, pro }: { page: BioPage; setStore: (
                   <span className="absolute inset-x-0 bottom-0 bg-black/55 px-3 py-1.5 text-left text-sm font-semibold text-white">{b.title}</span>
                 </button>
               );
-            if (b.type === "form") return <LeadForm key={b.id} title={b.title} btn={btn} onSubmit={(l) => setStore((s) => ({ ...s, leads: [{ ...l, id: uid(), pageId: page.id, at: new Date().toISOString() }, ...s.leads] }))} />;
+            if (b.type === "form") return <LeadForm key={b.id} title={b.title} btn={btn} onSubmit={(l) => (actions ? actions.lead(l).then(() => { toast.success("Obrigado! Seus dados foram enviados."); }).catch(() => toast.error("Não foi possível enviar")) : toast.info("Pré-visualização: teste o formulário pela página pública"))} />;
             return (
               <button key={b.id} onClick={() => click(b.id, b.url)} className="w-full rounded-xl px-4 py-3 text-sm font-semibold transition-transform hover:scale-[1.02]" style={btn} data-testid={`bio-preview-block-${b.id}`}>
                 {b.title}
@@ -96,7 +100,7 @@ export function BioPreview({ page, setStore, pro }: { page: BioPage; setStore: (
         )}
         <p className="mt-8 text-center text-[10px] opacity-60">{page.domain || `xesma.com/${page.slug}`}</p>
       </div>
-      <PixCheckout item={buy} page={page} onClose={() => setBuy(null)} setStore={setStore} />
+      <PixCheckout item={buy} page={page} onClose={() => setBuy(null)} actions={actions} />
     </div>
   );
 }
@@ -124,7 +128,7 @@ function LeadForm({ title, btn, onSubmit }: { title: string; btn: React.CSSPrope
   );
 }
 
-function PixCheckout({ item, page, onClose, setStore }: { item: CatalogItem | null; page: BioPage; onClose: () => void; setStore: (fn: (s: BioStore) => BioStore) => void }) {
+function PixCheckout({ item, page, onClose, actions }: { item: CatalogItem | null; page: BioPage; onClose: () => void; actions?: BioActions }) {
   const [buyer, setBuyer] = useState("");
   const [txid] = useState(() => `XES${uid().toUpperCase()}`);
   const payload = item && page.pixKey ? pixPayload({ key: page.pixKey, name: page.pixName || page.title, city: page.pixCity || "SAO PAULO", amountCents: item.price_cents, txid }) : "";
@@ -149,10 +153,18 @@ function PixCheckout({ item, page, onClose, setStore }: { item: CatalogItem | nu
                 <input placeholder="Seu nome" value={buyer} onChange={(e) => setBuyer(e.target.value)} className={fieldCls} data-testid="pix-buyer-name" />
                 <Button
                   className="w-full"
-                  onClick={() => {
-                    setStore((s) => ({ ...s, orders: [{ id: uid(), pageId: page.id, itemId: item.id, title: item.title, price_cents: item.price_cents, buyer: buyer || "Cliente", status: "aguardando", txid, at: new Date().toISOString() }, ...s.orders] }));
-                    toast.success("Pedido registrado! O vendedor confirmará o recebimento do PIX.");
-                    onClose();
+                  onClick={async () => {
+                    if (!actions) {
+                      toast.info("Pré-visualização: pedidos são registrados pela página pública");
+                      return onClose();
+                    }
+                    try {
+                      await actions.order({ item_id: item.id, buyer, txid });
+                      toast.success("Pedido registrado! O vendedor confirmará o recebimento do PIX.");
+                      onClose();
+                    } catch {
+                      toast.error("Não foi possível registrar o pedido");
+                    }
                   }}
                   data-testid="pix-confirm-button"
                 >
