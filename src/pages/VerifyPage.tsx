@@ -38,7 +38,7 @@ export default function VerifyPage() {
   return (
     <main className="min-h-dvh bg-black px-4 py-8 text-white">
       <div className="mx-auto max-w-2xl space-y-4">
-        <Link to="/" className="font-heading text-lg tracking-wide text-cyan">{BRAND}</Link>
+        <Link to="/" className="font-heading text-lg tracking-wide text-cyan">{BRAND.name}</Link>
         <Panel className="space-y-3">
           <h1 className="flex items-center gap-2 font-heading text-2xl"><ShieldCheck className="size-6 text-cyan" /> Verificar documento assinado</h1>
           <p className="text-sm text-dim">Digite o protocolo impresso na página de certificado do PDF (ex.: XES-2026-1A2B3C4D).</p>

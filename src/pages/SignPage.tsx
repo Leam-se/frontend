@@ -42,7 +42,7 @@ export default function SignPage() {
   const shell = (children: React.ReactNode) => (
     <main className="min-h-dvh bg-black px-4 py-8 text-white">
       <div className="mx-auto max-w-3xl space-y-4">
-        <Link to="/" className="font-heading text-lg tracking-wide text-cyan" data-testid="sign-brand">{BRAND}</Link>
+        <Link to="/" className="font-heading text-lg tracking-wide text-cyan" data-testid="sign-brand">{BRAND.name}</Link>
         {children}
       </div>
     </main>
@@ -58,7 +58,7 @@ export default function SignPage() {
           {done.completed ? " Todos assinaram: o documento foi concluído." : " Os demais signatários ainda vão assinar."}
         </p>
         <p className="text-xs text-dim">Protocolo {done.protocol}</p>
-        <Button variant="outline" asChild><Link to={`/verificar/${done.protocol}`} data-testid="sign-done-verify"><ShieldCheck className="size-4" /> Verificar documento</Link></Button>
+        <Button variant="outline" onClick><Link to={`/verificar/${done.protocol}`} data-testid="sign-done-verify"><ShieldCheck className="size-4" /> Verificar documento</Link></Button>
       </Panel>,
     );
   }
