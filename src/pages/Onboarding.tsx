@@ -70,9 +70,6 @@ export default function Onboarding() {
   return (
     <div className="min-h-screen bg-page px-5 py-10">
       <div className="mx-auto max-w-xl animate-rise">
-        <Logo />
-        <h1 className="mt-8 font-heading text-3xl font-semibold text-white">Complete seu cadastro</h1>
-        <p className="mt-2 text-sm text-dim">Para evitar contas duplicadas, cada documento pode ser usado em apenas uma conta xesma. Guardamos somente uma versão criptografada (hash) e mascarada.</p>
         <form
           className="mt-8 space-y-4 rounded-2xl border border-line bg-panel p-6"
           onSubmit={(e) => {

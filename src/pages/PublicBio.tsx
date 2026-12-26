@@ -44,7 +44,7 @@ export default function PublicBio() {
       <div className="grid min-h-dvh place-items-center bg-black px-6 text-center text-white" data-testid="public-bio-missing">
         <div>
           <p className="font-display text-2xl font-light">{q.error instanceof ApiError && q.error.status === 404 ? "Página não encontrada" : "Não foi possível carregar"}</p>
-          <Link to="/" className="mt-4 inline-block text-sm text-[#22D3EE]">Ir para a xesma</Link>
+          <Link to="/" className="mt-4 inline-block text-sm text-[#22D3EE]">Ir para a Xesma</Link>
         </div>
       </div>
     );
@@ -59,7 +59,7 @@ export default function PublicBio() {
       <div className="mx-auto max-w-sm">
         <BioPreview page={q.data.page} pro={q.data.pro} actions={actions} />
       </div>
-      <p className="mt-6 text-center text-[11px] text-[#6A6A6A]">Feito com <Link to="/" className="text-[#9A9A9A] hover:text-white">xesma</Link></p>
+      <p className="mt-6 text-center text-[11px] text-[#6A6A6A]">Feito com <Link to="/" className="text-[#9A9A9A] hover:text-white">Xesma</Link></p>
     </div>
   );
 }
