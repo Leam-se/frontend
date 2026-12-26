@@ -60,9 +60,6 @@ export function ActivityBar() {
           ))}
         </PopoverContent>
       </Popover>
-      <button className={btn} onClick={() => endSession("/")} title="Sair" aria-label="Sair" data-testid="activity-logout">
-        <LogOut className="size-5" strokeWidth={1.5} />
-      </button>
     </nav>
   );
 }

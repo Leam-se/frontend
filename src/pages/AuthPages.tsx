@@ -22,7 +22,7 @@ function Frame({ children, title, text }: { children: ReactNode; title: string; 
 
 export function SignInPage() {
   return (
-    <Frame title="Bem-vindo de volta." text="Acesse seus produtos xesma: Link na Bio, Chatbot, Marketing e Assinatura de Documentos.">
+    <Frame title="Bem-vindo de volta." text="Acesse seus produtos">
       <SignIn path="/sign-in" routing="path" signUpUrl="/sign-up" fallbackRedirectUrl="/app" />
     </Frame>
   );
@@ -30,7 +30,7 @@ export function SignInPage() {
 
 export function SignUpPage() {
   return (
-    <Frame title="Crie sua conta xesma." text="Depois do cadastro pediremos um documento do seu país (CPF/CNPJ, BI/NIF, NIF/CC, SSN/EIN ou passaporte) — uma conta por documento.">
+    <Frame title="Crie sua conta xesma." text="Depois do cadastro pediremos um documento">
       <SignUp path="/sign-up" routing="path" signInUrl="/sign-in" fallbackRedirectUrl="/onboarding" />
     </Frame>
   );

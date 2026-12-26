@@ -46,19 +46,13 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full w-full flex-col bg-panel" data-testid="sidebar">
-      <div className="flex h-9 shrink-0 items-center justify-between px-4 text-[11px] font-semibold uppercase tracking-wider text-dim">
-        Explorer
-        <button onClick={exportCsv} className="inline-flex items-center gap-1 normal-case tracking-normal transition-colors hover:text-white" title="Exportar produtos em CSV" data-testid="sidebar-export-csv">
-          <Download className="size-3.5" /> CSV
-        </button>
-      </div>
       <div className="flex items-center gap-2 px-3 pb-2 text-[11px] font-bold uppercase tracking-wide text-white">
         <ChevronDown className="size-3.5" />
         <span className="truncate" data-testid="workspace-name">{profile.company_name}</span>
         <span className="rounded bg-emerald/15 px-1 text-[9px] text-emerald">ATIVO</span>
       </div>
       <div className="space-y-px px-2 pb-2">
-        {([["/app/painel", "Painel unificado", LayoutDashboard, "#0097B2", "sidebar-home-link"], ["/app/suporte", "Suporte", LifeBuoy, "#F472B6", "sidebar-support-link"]] as const).map(([to, label, Icon, color, tid]) => (
+        {([["/app/painel", "Painel", LayoutDashboard, "#0097B2", "sidebar-home-link"], ["/app/suporte", "Suporte", LifeBuoy, "#F472B6", "sidebar-support-link"]] as const).map(([to, label, Icon, color, tid]) => (
           <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => cn("flex items-center gap-2 rounded px-3 py-1 text-[13px] transition-colors", isActive ? "bg-line-2/60 text-white" : "text-[#CCCCCC] hover:bg-line")} data-testid={tid}>
             <Icon className="size-4" style={{ color }} /> {label}
           </NavLink>

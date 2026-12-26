@@ -90,5 +90,5 @@ export const BRAND = {
   name: "xesma",
   domain: "xesma.com",
   api: "api.xesma.com",
-  logo: "https://customer-assets-lqy194kg.emergentagent.net/job_8589938c-5836-49fb-9e5c-2d1ba61c10a5/artifacts/7f1bcab7de601848_Logotipofavi.png",
+  logo: "",
 };

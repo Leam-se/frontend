@@ -72,7 +72,7 @@ export default function Dashboard() {
 
   return (
     <div className="animate-rise">
-      <PageHeader title={`Olá, ${first}`} subtitle={`${profile.company_name} · Painel unificado de todos os seus produtos xesma.`} />
+      <PageHeader title={`Olá, ${first}`} subtitle={`${profile.company_name} · Painel unificado de todos os seus produtos Xesma.`} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Produtos ativos" value={`${live.filter(on).length}/4`} testId="dash-stat-active" />
         <StatCard label="Visitas na bio" value={bio.pages.reduce((a, p) => a + p.views, 0)} color="#818CF8" testId="dash-stat-views" />
@@ -103,7 +103,7 @@ export default function Dashboard() {
         })}
       </div>
 
-      <h2 className="mb-3 font-heading text-lg font-semibold text-white">Kanban unificado</h2>
+  
       <Kanban
         testId="dash-kanban"
         columns={COLS}
