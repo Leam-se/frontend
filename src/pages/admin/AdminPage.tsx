@@ -15,7 +15,7 @@ import type { PlanOut } from "@/shared/types";
 
 interface AdminUser { user_id: string; email: string; full_name: string; company_name: string; country: string; doc_type: string; doc_masked: string; blocked: boolean; created_at: string; products: { product: string; plan_id: string; interval: string; source: string; expires_at: string | null }[] }
 interface Overview { users: number; active: number; blocked: number; paying: number; by_product: Record<string, number>; email_domains: number; emails_month: number }
-interface ProviderStatus { api_key: boolean; webhook: boolean; webhook_url: string | null }
+interface PostalStatus { configured: boolean; base_url: string; test_from: string; tested_at: string | null; webhook_configured: boolean }
 interface GoogleOAuthStatus { configured: boolean; client_id: string; source: "database" | "environment" | null; redirect_uri: string }
 interface BillingSummary { paid: number; pending: number; failed: number; canceled_subscriptions: number; revenue: { currency: string; amount_cents: number; transactions: number }[] }
 interface BillingTransaction { session_id: string; user_email: string; user_name: string; product: string; plan_id: string; interval: string; status: string; amount_cents: number; currency: string; created_at: string; updated_at: string }
@@ -26,7 +26,18 @@ interface AdminInvitation { id: string; email: string; role: "full" | "limited";
 interface AdminsData { admins: AdminEntry[]; invitations: AdminInvitation[]; permission_labels: Record<string, string> }
 interface PlatformSmtpStatus { configured: boolean; password_configured: boolean; host?: string; port?: number; tls?: boolean; ssl?: boolean; username?: string; sender?: string; domain?: string }
 interface PlatformSmtpForm { host: string; port: number; tls: boolean; ssl: boolean; username: string; password: string; sender: string; domain: string }
+interface PostalDnsRecord { record: string; type: "TXT" | "CNAME" | "MX" | "A" | "AAAA"; name: string; value: string; priority?: number | null; status?: string }
+interface PostalDomain { id: string; name: string; account: string; user_email: string; status: string; records: PostalDnsRecord[] }
 type AdminSection = "overview" | "users" | "billing" | "admins" | "profile";
+
+function isPostalDnsRecord(value: unknown): value is PostalDnsRecord {
+  if (typeof value !== "object" || value === null) return false;
+  return "record" in value && typeof value.record === "string"
+    && "type" in value && ["TXT", "CNAME", "MX", "A", "AAAA"].includes(String(value.type))
+    && "name" in value && typeof value.name === "string"
+    && "value" in value && typeof value.value === "string"
+    && (!("priority" in value) || value.priority == null || Number.isInteger(value.priority));
+}
 
 export default function AdminPage() {
   return (
@@ -58,12 +69,10 @@ function Admin({ access }: { access: AdminAccess }) {
   const can = (permission: string) => access.is_owner || access.role === "full" || access.permissions.includes(permission);
   const ov = useQuery({ queryKey: ["admin-overview"], queryFn: () => apiGet<Overview>("/admin/overview"), enabled: can("overview") }).data;
   const users = useQuery({ queryKey: ["admin-users", q, status], queryFn: () => apiGet<AdminUser[]>(`/admin/users?q=${encodeURIComponent(q)}&status=${status}`), enabled: can("users") });
-  const prov = useQuery({ queryKey: ["admin-provider"], queryFn: () => apiGet<ProviderStatus>("/admin/email-provider"), enabled: can("platform_settings") });
   const inv = () => { qc.invalidateQueries({ queryKey: ["admin-users"] }); qc.invalidateQueries({ queryKey: ["admin-overview"] }); };
   const onErr = (e: unknown) => toast.error(errorMessage(e));
   const setActive = useMutation({ mutationFn: (v: { id: string; active: boolean }) => apiPost(`/admin/users/${v.id}/status`, { active: v.active }), onSuccess: (_, v) => { inv(); toast.success(v.active ? "Conta reativada" : "Conta suspensa"); }, onError: onErr });
   const revoke = useMutation({ mutationFn: (v: { id: string; product: string }) => apiPost(`/admin/users/${v.id}/revoke`, { product: v.product }), onSuccess: () => { inv(); toast.success("Plano removido"); }, onError: onErr });
-  const hook = useMutation({ mutationFn: () => apiPost<{ url: string }>("/admin/email-provider/webhook"), onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["admin-provider"] }); toast.success(`Webhook registrado: ${r.url}`); }, onError: onErr });
   const navItems: { id: AdminSection; label: string; Icon: typeof LayoutDashboard }[] = [
     ...(can("overview") ? [{ id: "overview" as const, label: "Visão geral", Icon: LayoutDashboard }] : []),
     ...(can("users") ? [{ id: "users" as const, label: "Usuários", Icon: Users }] : []),
@@ -130,14 +139,10 @@ function Admin({ access }: { access: AdminAccess }) {
             {can("platform_settings") && (
               <>
                 <GoogleOAuthPanel />
-                <Panel className="mb-6">
-                  <div className="flex flex-wrap items-center gap-3 text-sm">
-                    <ShieldCheck className="size-4 text-cyan" /> Provedor de e-mail: chave {prov.data?.api_key ? "configurada" : "ausente"} · webhook de entregas {prov.data?.webhook ? `ativo (${prov.data.webhook_url ?? "env"})` : "não configurado"}
-                    <Button size="sm" variant="outline" className="ml-auto" onClick={() => hook.mutate()} disabled={hook.isPending} data-testid="admin-setup-webhook">Registrar webhook de entregas</Button>
-                  </div>
-                </Panel>
               </>
             )}
+            {access.is_owner && <PostalEmailApiPanel />}
+            {access.is_owner && <PostalDomainsPanel />}
             {access.is_owner && <PlatformSmtpPanel />}
           </>
         )}
@@ -513,7 +518,7 @@ function PlatformSmtpPanel() {
     <Panel className="mb-6" data-testid="admin-platform-smtp">
       <div className="mb-4">
         <h2 className="font-heading text-base font-semibold text-white">SMTP central da Xesma</h2>
-        <p className="mt-1 text-sm text-dim">Usado apenas nos e-mails da plataforma, como verificação, recuperação de senha e convites. O Email API dos clientes continua usando a Resend e o SMTP Próprio de cada conta permanece separado.</p>
+        <p className="mt-1 text-sm text-dim">Usado apenas nos e-mails da plataforma, como verificação, recuperação de senha e convites. O Email API usa o servidor Postal configurado acima.</p>
         {config.isError && <p className="mt-2 text-sm text-red-400">Não foi possível carregar a configuração SMTP.</p>}
         <p className="mt-2 text-xs text-dim">{config.data?.configured ? "Servidor central configurado" : "Sem SMTP central; e-mails da plataforma continuam usando o provedor padrão."}</p>
       </div>
@@ -546,6 +551,206 @@ function PlatformSmtpPanel() {
           {config.data?.configured && <Button type="button" variant="outline" onClick={() => confirm("Remover o SMTP central? Os e-mails da plataforma voltarão ao provedor padrão.") && remove.mutate()} disabled={remove.isPending}>Remover configuração</Button>}
         </div>
       </form>
+    </Panel>
+  );
+}
+
+function PostalEmailApiPanel() {
+  const qc = useQueryClient();
+  const [form, setForm] = useState({ base_url: "", api_key: "", test_from: "" });
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const config = useQuery({
+    queryKey: ["admin-email-provider"],
+    queryFn: () => apiGet<PostalStatus>("/admin/email-provider"),
+  });
+  useEffect(() => {
+    if (config.data) {
+      setForm((previous) => ({
+        ...previous,
+        base_url: config.data.base_url,
+        test_from: config.data.test_from,
+        api_key: "",
+      }));
+    }
+  }, [config.data]);
+  const save = useMutation({
+    mutationFn: () => apiPut<PostalStatus>("/admin/email-provider", form),
+    onSuccess: () => {
+      setForm((previous) => ({ ...previous, api_key: "" }));
+      qc.invalidateQueries({ queryKey: ["admin-email-provider"] });
+      qc.invalidateQueries({ queryKey: ["email-provider-status"] });
+      toast.success("Servidor Postal salvo");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const test = useMutation({
+    mutationFn: () => apiPost<{ message: string }>("/admin/email-provider/test", {}),
+    onSuccess: (result) => {
+      qc.invalidateQueries({ queryKey: ["admin-email-provider"] });
+      qc.invalidateQueries({ queryKey: ["email-provider-status"] });
+      toast.success(result.message);
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const setupWebhook = useMutation({
+    mutationFn: () => apiPost<{ url: string }>("/admin/email-provider/webhook", {}),
+    onSuccess: (result) => {
+      setWebhookUrl(result.url);
+      qc.invalidateQueries({ queryKey: ["admin-email-provider"] });
+      toast.success("URL do webhook Postal gerada. Copie-a e cadastre no Postal.");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const remove = useMutation({
+    mutationFn: () => apiDelete("/admin/email-provider"),
+    onSuccess: () => {
+      setWebhookUrl("");
+      setForm({ base_url: "", api_key: "", test_from: "" });
+      qc.invalidateQueries({ queryKey: ["admin-email-provider"] });
+      qc.invalidateQueries({ queryKey: ["email-provider-status"] });
+      toast.success("Configuração Postal removida");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const copyWebhook = async () => {
+    if (!navigator.clipboard) {
+      toast.error("Copie a URL do webhook manualmente");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(webhookUrl);
+      toast.success("URL copiada");
+    } catch {
+      toast.error("Não foi possível copiar a URL");
+    }
+  };
+
+  return (
+    <Panel className="mb-6" data-testid="admin-postal-config">
+      <div className="mb-4">
+        <h2 className="font-heading text-base font-semibold text-white">Email API · servidor Postal</h2>
+        <p className="mt-1 text-sm text-dim">
+          Configure o Postal auto-hospedado da Xesma. A chave fica criptografada e nunca é exibida novamente.
+          Primeiro instale o Postal e crie um servidor e um remetente autorizado nele. Os domínios dos clientes também precisam ser cadastrados no Postal.
+        </p>
+        <p className="mt-2 text-xs text-dim">
+          {config.data?.tested_at
+            ? `Conexão testada em ${new Date(config.data.tested_at).toLocaleString()}`
+            : config.data?.configured ? "Salvo; falta enviar um teste real." : "Servidor ainda não configurado."}
+        </p>
+        {config.data?.webhook_configured && !webhookUrl && (
+          <p className="mt-2 text-xs text-emerald">Webhook configurado no Xesma. Se a URL foi perdida, gere outra e atualize-a também no Postal.</p>
+        )}
+        {config.isError && <p className="mt-2 text-sm text-red-400">Não foi possível carregar a configuração Postal.</p>}
+      </div>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">URL base do Postal
+          <input className={fieldCls} type="url" required value={form.base_url} onChange={(event) => setForm({ ...form, base_url: event.target.value })} placeholder="https://postal.seudominio.com" data-testid="admin-postal-url" />
+        </label>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">Remetente autorizado para teste
+          <input className={fieldCls} type="email" required value={form.test_from} onChange={(event) => setForm({ ...form, test_from: event.target.value })} placeholder="teste@seudominio.com" data-testid="admin-postal-test-from" />
+        </label>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC] sm:col-span-2">Chave API do servidor Postal
+          <input className={fieldCls} type="password" value={form.api_key} onChange={(event) => setForm({ ...form, api_key: event.target.value })} placeholder={config.data?.configured ? "Já configurada — deixe vazio para manter" : "X-Server-API-Key"} autoComplete="new-password" data-testid="admin-postal-api-key" />
+        </label>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <Button type="submit" disabled={save.isPending || config.isLoading} data-testid="admin-postal-save">{save.isPending ? "Salvando..." : "Salvar Postal"}</Button>
+          <Button type="button" variant="outline" onClick={() => test.mutate()} disabled={!config.data?.configured || test.isPending} data-testid="admin-postal-test">{test.isPending ? "Enviando..." : "Enviar teste para meu e-mail"}</Button>
+          <Button type="button" variant="outline" onClick={() => setupWebhook.mutate()} disabled={!config.data?.configured || setupWebhook.isPending} data-testid="admin-postal-webhook">{setupWebhook.isPending ? "Gerando..." : "Gerar URL de webhook"}</Button>
+          {config.data?.configured && <Button type="button" variant="outline" onClick={() => confirm("Remover o Postal? O Email API deixará de enviar até configurar outro servidor.") && remove.mutate()} disabled={remove.isPending}>Remover Postal</Button>}
+        </div>
+      </form>
+      {webhookUrl && (
+        <div className="mt-4 rounded-lg border border-line p-3" data-testid="admin-postal-webhook-url">
+          <p className="text-sm font-medium text-white">Cadastre esta URL na configuração de webhooks do servidor Postal. Ela é exibida apenas agora.</p>
+          <code className="mt-2 block break-all rounded bg-page p-2 text-xs text-cyan">{webhookUrl}</code>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={copyWebhook}>Copiar URL</Button>
+            <Button size="sm" variant="outline" onClick={() => setWebhookUrl("")}>Ocultar</Button>
+          </div>
+          <p className="mt-2 text-xs text-dim">Eventos: MessageSent, MessageDelayed, MessageDeliveryFailed, MessageHeld, MessageBounced, MessageLoaded e MessageLinkClicked.</p>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function PostalDomainsPanel() {
+  const qc = useQueryClient();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const domains = useQuery({
+    queryKey: ["admin-postal-domains"],
+    queryFn: () => apiGet<PostalDomain[]>("/admin/email-domains"),
+  });
+  useEffect(() => {
+    if (!domains.data) return;
+    setDrafts((previous) => Object.fromEntries(domains.data.map((domain) => [
+      domain.id,
+      previous[domain.id] ?? JSON.stringify(domain.records.map((record) => ({
+        record: record.record, type: record.type, name: record.name, value: record.value,
+        ...(record.priority == null ? {} : { priority: record.priority }),
+      })), null, 2),
+    ])));
+  }, [domains.data]);
+  const save = useMutation({
+    mutationFn: (input: { id: string; records: PostalDnsRecord[] }) =>
+      apiPut(`/admin/email-domains/${input.id}/dns`, { records: input.records }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-postal-domains"] });
+      toast.success("Registros DNS salvos para o cliente");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const saveDomain = (domain: PostalDomain) => {
+    let value: unknown;
+    try {
+      value = JSON.parse(drafts[domain.id] ?? "[]");
+    } catch {
+      toast.error("O JSON dos registros DNS está inválido");
+      return;
+    }
+    if (!Array.isArray(value) || value.length === 0) {
+      toast.error("Informe ao menos um registro DNS");
+      return;
+    }
+    if (!value.every(isPostalDnsRecord)) {
+      toast.error("Confira os campos record, type, name e value dos registros DNS");
+      return;
+    }
+    save.mutate({ id: domain.id, records: value });
+  };
+  return (
+    <Panel className="mb-6" data-testid="admin-postal-domains">
+      <h2 className="font-heading text-base font-semibold text-white">Domínios de clientes no Postal</h2>
+      <p className="mt-1 text-sm text-dim">
+        Cadastre cada domínio no Postal, copie os registros DNS fornecidos por ele e cole-os abaixo.
+        Os clientes poderão verificar a propagação antes de enviar.
+      </p>
+      {domains.isLoading && <p className="mt-3 text-sm text-dim">Carregando domínios...</p>}
+      {domains.isError && <p className="mt-3 text-sm text-red-400">Não foi possível carregar os domínios pendentes.</p>}
+      <div className="mt-3 space-y-4">
+        {domains.data?.map((domain) => (
+          <div key={domain.id} className="rounded-lg border border-line p-3" data-testid={`admin-postal-domain-${domain.id}`}>
+            <div className="flex flex-wrap justify-between gap-2">
+              <div><p className="font-medium text-white">{domain.name}</p><p className="text-xs text-dim">{domain.user_email} · {domain.status}</p></div>
+              <Button size="sm" onClick={() => saveDomain(domain)} disabled={save.isPending} data-testid={`admin-postal-domain-save-${domain.id}`}>Salvar registros</Button>
+            </div>
+            <textarea
+              rows={6}
+              className={`${fieldCls} mt-3 h-auto py-2 font-mono text-xs`}
+              value={drafts[domain.id] ?? "[]"}
+              onChange={(event) => setDrafts((previous) => ({ ...previous, [domain.id]: event.target.value }))}
+              aria-label={`Registros DNS Postal para ${domain.name}`}
+              placeholder={'[{"record":"DKIM","type":"TXT","name":"selector._domainkey","value":"chave-publica"}]'}
+              data-testid={`admin-postal-domain-records-${domain.id}`}
+            />
+            <p className="mt-1 text-xs text-dim">JSON com campos record, type, name, value e, para MX, priority.</p>
+          </div>
+        ))}
+        {!domains.isLoading && domains.data?.length === 0 && (
+          <p className="py-3 text-sm text-dim">Nenhum domínio cadastrado ainda.</p>
+        )}
+      </div>
     </Panel>
   );
 }

@@ -1,6 +1,6 @@
 export interface DnsRecord { record: string; name: string; type: string; value: string; ttl?: string; status?: string; priority?: number }
 export interface EmailDomain {
-  id: string; name: string; status: string; records: DnsRecord[]; region?: string; open_tracking: boolean; click_tracking: boolean;
+  id: string; name: string; status: string; provider?: string; records: DnsRecord[]; region?: string; open_tracking: boolean; click_tracking: boolean;
   dmarc: string | null; created_at: string; verified_at: string | null; free: boolean; month_emails: number; month_cost_brl_cents: number;
 }
 export interface ApiKey { id: string; name: string; permission: "full" | "sending"; domain_id: string | null; prefix: string; revoked: boolean; created_at: string; last_used_at: string | null; key?: string }

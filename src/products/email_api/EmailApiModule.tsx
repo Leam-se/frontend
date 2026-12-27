@@ -14,7 +14,7 @@ import { SmtpTab } from "./SmtpTab";
 
 const TABS: Record<string, { title: string; subtitle: string; C: () => React.ReactNode }> = {
   email: { title: "Email", subtitle: "Envie e-mails individuais ou em lote pelos seus domínios verificados.", C: SendTab },
-  smtp: { title: "SMTP Próprio", subtitle: "Configure seu servidor SMTP/Postal/Postfix e envie um teste real.", C: SmtpTab },
+  smtp: { title: "SMTP Próprio", subtitle: "Teste uma conexão SMTP da conta. Os envios do Email API usam o servidor Postal da Xesma.", C: SmtpTab },
   warming: { title: "Aquecimento de IP", subtitle: "Limites diários, horários e incremento gradual da fila.", C: WarmingTab },
   metricas: { title: "Métricas", subtitle: "Entregas, bounces, aberturas, cliques e consumo por domínio.", C: MetricsTab },
   inboxes: { title: "Inboxes", subtitle: "Endereços de caixa de entrada por domínio.", C: InboxesTab },

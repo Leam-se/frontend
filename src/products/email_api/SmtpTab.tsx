@@ -31,6 +31,7 @@ export function SmtpTab() {
   return (
     <div className="space-y-4">
       <Panel>
+        <p className="mb-3 text-sm text-dim">Esta configuração permite testar a conexão da conta; ela não substitui o servidor Postal usado para os envios do Email API.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <input className={fieldCls} placeholder="Host SMTP" value={f.host} onChange={e => setF({ ...f, host: e.target.value })} />
           <input className={fieldCls} type="number" placeholder="Porta" value={f.port} onChange={e => setF({ ...f, port: Number(e.target.value) })} />
