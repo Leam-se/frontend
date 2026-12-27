@@ -12,6 +12,9 @@ interface SubscriptionCtx {
   history: SubscriptionsOut["history"];
   plans: PlanOut[];
   loaded: boolean;
+  testModeEnabled: boolean;
+  testModeLoading: boolean;
+  testModeError: boolean;
   statusOf: (id: ProductId) => ProductStatus;
   planOf: (id: ProductId) => string | null;
   subOf: (id: ProductId) => Subscription | undefined;
@@ -47,6 +50,7 @@ export function errorMessage(e: unknown, fallback = "Algo deu errado") {
 export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const subsQ = useQuery({ queryKey: ["subscriptions"], queryFn: () => apiGet<SubscriptionsOut>("/subscriptions") });
+  const testModeQ = useQuery({ queryKey: ["subscription-test-mode"], queryFn: () => apiGet<{ enabled: boolean }>("/subscriptions/test-mode") });
   const plansQ = useQuery({ queryKey: ["plans"], queryFn: () => apiGet<PlanOut[]>("/payments/plans"), staleTime: 600_000 });
   const subs = subsQ.isError ? [] : (subsQ.data?.items ?? []);
 
@@ -88,6 +92,9 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     history: subsQ.data?.history ?? [],
     plans: plansQ.data ?? [],
     loaded: subsQ.isSuccess,
+    testModeEnabled: testModeQ.data?.enabled ?? false,
+    testModeLoading: testModeQ.isPending,
+    testModeError: testModeQ.isError,
     statusOf,
     planOf,
     subOf,

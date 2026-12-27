@@ -26,6 +26,7 @@ interface AdminInvitation { id: string; email: string; role: "full" | "limited";
 interface AdminsData { admins: AdminEntry[]; invitations: AdminInvitation[]; permission_labels: Record<string, string> }
 interface PlatformSmtpStatus { configured: boolean; password_configured: boolean; host?: string; port?: number; tls?: boolean; ssl?: boolean; username?: string; sender?: string; domain?: string }
 interface PlatformSmtpForm { host: string; port: number; tls: boolean; ssl: boolean; username: string; password: string; sender: string; domain: string }
+interface TestModeStatus { enabled: boolean }
 interface PostalDnsRecord { record: string; type: "TXT" | "CNAME" | "MX" | "A" | "AAAA"; name: string; value: string; priority?: number | null; status?: string }
 interface PostalDomain { id: string; name: string; account: string; user_email: string; status: string; records: PostalDnsRecord[] }
 type AdminSection = "overview" | "users" | "billing" | "admins" | "profile";
@@ -144,6 +145,7 @@ function Admin({ access }: { access: AdminAccess }) {
             {access.is_owner && <PostalEmailApiPanel />}
             {access.is_owner && <PostalDomainsPanel />}
             {access.is_owner && <PlatformSmtpPanel />}
+            {access.is_owner && <TestModePanel />}
           </>
         )}
 
@@ -494,6 +496,7 @@ function PlatformSmtpPanel() {
         password: "",
       }));
     }
+
   }, [config.data]);
   const saved = useMutation({
     mutationFn: () => apiPut<PlatformSmtpStatus>("/admin/platform-smtp", form),
@@ -551,6 +554,43 @@ function PlatformSmtpPanel() {
           {config.data?.configured && <Button type="button" variant="outline" onClick={() => confirm("Remover o SMTP central? Os e-mails da plataforma voltarão ao provedor padrão.") && remove.mutate()} disabled={remove.isPending}>Remover configuração</Button>}
         </div>
       </form>
+    </Panel>
+  );
+}
+
+function TestModePanel() {
+  const qc = useQueryClient();
+  const config = useQuery({
+    queryKey: ["admin-test-mode"],
+    queryFn: () => apiGet<TestModeStatus>("/admin/test-mode"),
+  });
+  const update = useMutation({
+    mutationFn: (enabled: boolean) => apiPut<TestModeStatus>("/admin/test-mode", { enabled }),
+    onSuccess: (result) => {
+      qc.setQueryData(["admin-test-mode"], result);
+      qc.invalidateQueries({ queryKey: ["subscription-test-mode"] });
+      toast.success(result.enabled ? "Modo de teste ativado" : "Modo de teste desativado");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  return (
+    <Panel className="mb-6" data-testid="admin-test-mode">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-heading text-base font-semibold text-white">Ativação de planos em modo de teste</h2>
+          <p className="mt-1 text-sm text-dim">Controla se os usuários podem ativar planos sem cobrança pelo botão “Ativar em modo teste”.</p>
+          {config.isError && <p className="mt-2 text-sm text-red-400">Não foi possível carregar essa configuração.</p>}
+          {config.data && <p className="mt-2 text-xs text-dim">{config.data.enabled ? "Atualmente ativado para os usuários." : "Atualmente desativado para os usuários."}</p>}
+        </div>
+        <Button
+          variant={config.data?.enabled ? "outline" : "default"}
+          onClick={() => update.mutate(!config.data?.enabled)}
+          disabled={!config.data || update.isPending}
+          data-testid="admin-test-mode-toggle"
+        >
+          {update.isPending ? "Salvando…" : config.data?.enabled ? "Desativar modo de teste" : "Ativar modo de teste"}
+        </Button>
+      </div>
     </Panel>
   );
 }

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CalendarClock, ChevronLeft, ChevronRight, Heart, Plus, Trash2, Upload, Eye, Link2 } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Heart, Plus, Trash2, Upload, Eye, Link2, Images } from "lucide-react";
 import { Instagram, Facebook, Linkedin, Youtube, Music2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Kanban } from "@/components/common/Kanban";
 import { PageHeader, Panel, StatCard, fieldCls } from "@/components/common/ui";
+import { saveBlob } from "@/lib/api";
 import { readImage } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { NETWORK_META, emptyPost, useMktStore, type MktStore, type Network, type Post, type PostStage } from "./store";
@@ -16,12 +17,52 @@ const STAGES = [
   { id: "agendado", title: "Agendado", color: "#22D3EE" },
   { id: "publicado", title: "Publicado", color: "#10B981" },
 ];
-const ICON: Record<Network, typeof Instagram> = { instagram: Instagram, facebook: Facebook, tiktok: Music2, linkedin: Linkedin, youtube: Youtube };
+const ICON: Record<Network, typeof Instagram> = { instagram: Instagram, facebook: Facebook, tiktok: Music2, linkedin: Linkedin, youtube: Youtube, whatsapp: Images };
 const toLocal = (iso: string) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
+
+async function prepareWhatsAppStatus(post: Post) {
+  if (!post.image && !post.caption.trim()) return toast.error("Adicione uma imagem ou uma legenda antes de preparar o Status");
+  try {
+    if (post.image) {
+      const response = await fetch(post.image);
+      if (!response.ok) throw new Error("Não foi possível carregar a imagem do post");
+      const image = await response.blob();
+      const extension = image.type === "image/jpeg" ? "jpg" : image.type.split("/")[1] || "png";
+      saveBlob(image, `whatsapp-status.${extension}`);
+    }
+    if (post.caption.trim()) {
+      try {
+        await navigator.clipboard.writeText(post.caption);
+      } catch {
+        toast.error("Mídia preparada, mas a legenda não foi copiada. Copie-a manualmente do post.");
+        return;
+      }
+    }
+    toast.success("Conteúdo preparado. No WhatsApp, abra Atualizações → Meu status e publique manualmente.");
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : "Não foi possível preparar o conteúdo para o Status");
+  }
+}
 
 export default function MarketingModule({ tab }: { tab: string }) {
   const [store, setStore] = useMktStore();
   const [editing, setEditing] = useState<Post | null>(null);
+
+  useEffect(() => {
+    const existing = new Set(store.accounts.map((account) => account.network));
+    const missing = (Object.keys(NETWORK_META) as Network[]).filter((network) => !existing.has(network));
+    const accounts = store.accounts.map((account) =>
+      account.network === "whatsapp" && (account.connected || account.handle)
+        ? { ...account, connected: false, handle: "", followers: 0 }
+        : account,
+    );
+    if (missing.length || accounts.some((account, index) => account !== store.accounts[index])) {
+      setStore((current) => ({
+        ...current,
+        accounts: [...accounts, ...missing.map((network) => ({ network, connected: false, handle: "", followers: 0 }))],
+      }));
+    }
+  }, [store.accounts, setStore]);
 
   // Auto-publish scheduled posts whose time has passed (simulated publishing).
   useEffect(() => {
@@ -40,7 +81,7 @@ export default function MarketingModule({ tab }: { tab: string }) {
       p.scheduledAt = date.toISOString();
       p.stage = "agendado";
     }
-    p.networks = store.accounts.filter((a) => a.connected).map((a) => a.network);
+    p.networks = store.accounts.filter((a) => a.connected && a.network !== "whatsapp").map((a) => a.network);
     setEditing(p);
   };
   const dialog = <PostDialog post={editing} store={store} onClose={() => setEditing(null)} setStore={setStore} />;
@@ -49,12 +90,13 @@ export default function MarketingModule({ tab }: { tab: string }) {
   if (tab === "calendario") return <><Calendar store={store} onNew={newPost} onEdit={setEditing} />{dialog}</>;
   if (tab === "metricas") return <MktMetrics store={store} />;
 
-  const connected = store.accounts.filter((a) => a.connected).length;
+  const publishableAccounts = store.accounts.filter((a) => a.network !== "whatsapp");
+  const connected = publishableAccounts.filter((a) => a.connected).length;
   return (
     <>
       <PageHeader title="Marketing Digital" subtitle="Planeje suas postagens: da ideia à publicação." actions={<Button onClick={() => newPost()} data-testid="mkt-new-post"><Plus className="size-4" /> Novo post</Button>} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Redes conectadas" value={`${connected}/5`} testId="mkt-stat-connected" />
+        <StatCard label="Redes conectadas" value={`${connected}/${publishableAccounts.length}`} testId="mkt-stat-connected" />
         {STAGES.slice(1).map((s) => <StatCard key={s.id} label={s.title} value={store.posts.filter((p) => p.stage === s.id).length} color={s.color} />)}
       </div>
       <Kanban
@@ -125,14 +167,15 @@ function PostDialog({ post, store, onClose, setStore }: { post: Post | null; sto
               {store.accounts.map((a) => {
                 const I = ICON[a.network];
                 const on = p.networks.includes(a.network);
+                const canPublish = a.network !== "whatsapp";
                 return (
                   <button
                     key={a.network}
                     type="button"
-                    disabled={!a.connected}
+                    disabled={!a.connected || !canPublish}
                     onClick={() => setP({ ...p, networks: on ? p.networks.filter((n) => n !== a.network) : [...p.networks, a.network] })}
                     className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40", on ? "border-emerald bg-emerald/10 text-white" : "border-line text-dim hover:text-white")}
-                    title={a.connected ? "" : "Conecte esta rede em 'Redes sociais'"}
+                    title={!canPublish ? "A API oficial do WhatsApp não permite publicar no Status" : a.connected ? "" : "Conecte esta rede em 'Redes sociais'"}
                     data-testid={`mkt-post-network-${a.network}`}
                   >
                     <I className="size-3.5" style={{ color: NETWORK_META[a.network].color }} /> {NETWORK_META[a.network].label}
@@ -150,6 +193,9 @@ function PostDialog({ post, store, onClose, setStore }: { post: Post | null; sto
           </div>
           <div className="flex gap-2 pt-2">
             <Button className="flex-1" onClick={save} data-testid="mkt-post-save">Salvar</Button>
+            <Button type="button" variant="outline" onClick={() => void prepareWhatsAppStatus(p)} data-testid="mkt-prepare-whatsapp-status">
+              <Images className="size-4" /> Preparar Status
+            </Button>
             {exists && <Button variant="outline" onClick={() => { setStore((s) => ({ ...s, posts: s.posts.filter((x) => x.id !== p.id) })); onClose(); }} data-testid="mkt-post-delete"><Trash2 className="size-4" /></Button>}
           </div>
         </div>
@@ -174,10 +220,16 @@ function Networks({ store, setStore }: { store: MktStore; setStore: (fn: (s: Mkt
                 <span className="grid size-10 place-items-center rounded-xl" style={{ background: `${m.color}1F` }}><I className="size-5" style={{ color: m.color }} /></span>
                 <div className="flex-1">
                   <p className="font-medium text-white">{m.label}</p>
-                  <p className={cn("text-xs", a.connected ? "text-emerald" : "text-dim")} data-testid={`mkt-network-status-${a.network}`}>{a.connected ? `Conectado · @${a.handle}` : "Desconectado"}</p>
+                  <p className={cn("text-xs", a.connected && a.network !== "whatsapp" ? "text-emerald" : "text-dim")} data-testid={`mkt-network-status-${a.network}`}>
+                    {a.network === "whatsapp" ? "Status/Story não disponível para publicação automática" : a.connected ? `Conectado · @${a.handle}` : "Desconectado"}
+                  </p>
                 </div>
               </div>
-              {a.connected ? (
+              {a.network === "whatsapp" ? (
+                <p className="mt-4 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">
+                  A API oficial não publica no Status. Prepare o conteúdo pelo editor de posts, baixe a imagem e publique manualmente em Atualizações → Meu status no WhatsApp.
+                </p>
+              ) : a.connected ? (
                 <Button variant="outline" className="mt-4 w-full" onClick={() => setStore((s) => ({ ...s, accounts: s.accounts.map((x) => (x.network === a.network ? { ...x, connected: false } : x)) }))} data-testid={`mkt-network-disconnect-${a.network}`}>Desconectar</Button>
               ) : (
                 <form
@@ -198,7 +250,7 @@ function Networks({ store, setStore }: { store: MktStore; setStore: (fn: (s: Mkt
           );
         })}
       </div>
-      <p className="mt-4 text-xs text-dim">Conexões de demonstração: a autorização oficial (OAuth) com cada rede e a publicação real ainda não estão ativas.</p>
+      <p className="mt-4 text-xs text-dim">As conexões de Instagram, Facebook, TikTok, LinkedIn e YouTube ainda são demonstrações: publicação real exige configurar e aprovar OAuth/API de cada plataforma. O WhatsApp Status não possui publicação disponível pela API oficial.</p>
     </>
   );
 }

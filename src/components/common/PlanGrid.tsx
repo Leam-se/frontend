@@ -89,21 +89,25 @@ export function PlanGrid({ product, currency, publicMode = false, onPublicSelect
                   <Button disabled={ctx.busy} onClick={() => ctx.checkout(price.lookup_key)} data-testid={`plan-subscribe-${plan.plan_id}`}>
                     <CreditCard className="size-4" /> Assinar agora
                   </Button>
-                  <Button
-                    variant="outline"
-                    disabled={ctx.busy}
-                    onClick={() => ctx.activateTest(product, plan.plan_id, price.interval)}
-                    data-testid={`plan-activate-test-${plan.plan_id}`}
-                  >
-                    <FlaskConical className="size-4" /> Ativar em modo teste
-                  </Button>
+                  {ctx.testModeEnabled && (
+                    <Button
+                      variant="outline"
+                      disabled={ctx.busy}
+                      onClick={() => ctx.activateTest(product, plan.plan_id, price.interval)}
+                      data-testid={`plan-activate-test-${plan.plan_id}`}
+                    >
+                      <FlaskConical className="size-4" /> Ativar em modo teste
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
           );
         })}
       </div>
-      {!publicMode && <p className="mt-4 text-xs text-dim">"Assinar agora" abre o checkout seguro Stripe. "Modo teste" libera o plano na hora por 1 período, sem cobrança.</p>}
+      {!publicMode && ctx.testModeEnabled && <p className="mt-4 text-xs text-dim">"Assinar agora" abre o checkout seguro Stripe. "Modo teste" libera o plano na hora por 1 período, sem cobrança.</p>}
+      {!publicMode && ctx.testModeLoading && <p className="mt-4 text-xs text-dim">Verificando disponibilidade do modo de teste…</p>}
+      {!publicMode && ctx.testModeError && <p className="mt-4 text-xs text-amber-300">Não foi possível verificar se o modo de teste está disponível. A ativação foi ocultada; tente recarregar a página.</p>}
     </div>
   );
 }

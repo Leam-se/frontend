@@ -8,9 +8,9 @@ export function TabBar({ onMenu }: { onMenu: () => void }) {
   const { tabs, active, close } = useTabs();
   const navigate = useNavigate();
   return (
-    <div className={cn("flex h-9 shrink-0 items-stretch border-b border-line bg-panel", tabs.length === 0 && "lg:hidden")} data-testid="tab-bar" role="tablist">
-      <button className="grid w-10 shrink-0 place-items-center text-dim hover:text-white lg:hidden" onClick={onMenu} aria-label="Abrir explorer" data-testid="mobile-menu-button">
-        <Menu className="size-4" />
+    <div className={cn("flex h-11 shrink-0 items-stretch border-b border-line bg-panel lg:h-9", tabs.length === 0 && "lg:hidden")} data-testid="tab-bar" role="tablist">
+      <button className="grid w-12 shrink-0 place-items-center text-dim hover:text-white lg:hidden" onClick={onMenu} aria-label="Abrir explorer" data-testid="mobile-menu-button">
+        <Menu className="size-5" />
       </button>
       <div className="scroll-thin flex min-w-0 flex-1 overflow-x-auto">
         {tabs.map((t) => {

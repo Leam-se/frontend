@@ -1,7 +1,7 @@
 import { useLocalStore, uid } from "@/hooks/useLocalStore";
 
 export type PostStage = "ideias" | "criacao" | "agendado" | "publicado";
-export type Network = "instagram" | "facebook" | "tiktok" | "linkedin" | "youtube";
+export type Network = "instagram" | "facebook" | "tiktok" | "linkedin" | "youtube" | "whatsapp";
 
 export interface SocialAccount { network: Network; connected: boolean; handle: string; followers: number }
 export interface Post { id: string; title: string; caption: string; image: string; networks: Network[]; scheduledAt: string; stage: PostStage; createdAt: string; likes: number; reach: number }
@@ -13,6 +13,7 @@ export const NETWORK_META: Record<Network, { label: string; color: string }> = {
   tiktok: { label: "TikTok", color: "#25F4EE" },
   linkedin: { label: "LinkedIn", color: "#0A66C2" },
   youtube: { label: "YouTube", color: "#FF0000" },
+  whatsapp: { label: "WhatsApp Status", color: "#25D366" },
 };
 
 const inDays = (d: number, h = 10) => {
