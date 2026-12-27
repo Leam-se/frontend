@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CalendarClock, ChevronLeft, ChevronRight, Heart, Plus, Trash2, Upload, Eye, Link2, Images } from "lucide-react";
 import { Instagram, Facebook, Linkedin, Youtube, Music2 } from "lucide-react";
@@ -6,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Kanban } from "@/components/common/Kanban";
 import { PageHeader, Panel, StatCard, fieldCls } from "@/components/common/ui";
-import { saveBlob } from "@/lib/api";
+import { apiDelete, apiGet, apiUrl, saveBlob } from "@/lib/api";
 import { readImage } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { NETWORK_META, emptyPost, useMktStore, type MktStore, type Network, type Post, type PostStage } from "./store";
@@ -19,6 +21,8 @@ const STAGES = [
 ];
 const ICON: Record<Network, typeof Instagram> = { instagram: Instagram, facebook: Facebook, tiktok: Music2, linkedin: Linkedin, youtube: Youtube, whatsapp: Images };
 const toLocal = (iso: string) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
+
+interface InstagramAccountStatus { connected: boolean; handle: string; expires_at: string | null }
 
 async function prepareWhatsAppStatus(post: Post) {
   if (!post.image && !post.caption.trim()) return toast.error("Adicione uma imagem ou uma legenda antes de preparar o Status");
@@ -47,6 +51,19 @@ async function prepareWhatsAppStatus(post: Post) {
 export default function MarketingModule({ tab }: { tab: string }) {
   const [store, setStore] = useMktStore();
   const [editing, setEditing] = useState<Post | null>(null);
+  const queryClient = useQueryClient();
+  const instagram = useQuery({
+    queryKey: ["marketing-instagram-account"],
+    queryFn: () => apiGet<InstagramAccountStatus>("/marketing/accounts/instagram"),
+  });
+  const disconnectInstagram = useMutation({
+    mutationFn: () => apiDelete("/marketing/accounts/instagram"),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["marketing-instagram-account"] });
+      toast.success("Instagram desconectado do Xesma");
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível desconectar o Instagram"),
+  });
 
   useEffect(() => {
     const existing = new Set(store.accounts.map((account) => account.network));
@@ -63,6 +80,22 @@ export default function MarketingModule({ tab }: { tab: string }) {
       }));
     }
   }, [store.accounts, setStore]);
+
+  useEffect(() => {
+    if (!instagram.data) return;
+    setStore((current) => {
+      const account = current.accounts.find((item) => item.network === "instagram");
+      if (account?.connected === instagram.data.connected && account.handle === instagram.data.handle) return current;
+      return {
+        ...current,
+        accounts: current.accounts.map((item) =>
+          item.network === "instagram"
+            ? { ...item, connected: instagram.data.connected, handle: instagram.data.handle, followers: 0 }
+            : item,
+        ),
+      };
+    });
+  }, [instagram.data, setStore]);
 
   // Auto-publish scheduled posts whose time has passed (simulated publishing).
   useEffect(() => {
@@ -81,12 +114,21 @@ export default function MarketingModule({ tab }: { tab: string }) {
       p.scheduledAt = date.toISOString();
       p.stage = "agendado";
     }
-    p.networks = store.accounts.filter((a) => a.connected && a.network !== "whatsapp").map((a) => a.network);
+    p.networks = store.accounts.filter((a) => a.connected && a.network !== "whatsapp" && a.network !== "instagram").map((a) => a.network);
     setEditing(p);
   };
   const dialog = <PostDialog post={editing} store={store} onClose={() => setEditing(null)} setStore={setStore} />;
 
-  if (tab === "redes") return <Networks store={store} setStore={setStore} />;
+  if (tab === "redes") return (
+    <Networks
+      store={store}
+      setStore={setStore}
+      instagramLoading={instagram.isLoading}
+      instagramError={instagram.isError}
+      onInstagramDisconnect={() => disconnectInstagram.mutate()}
+      disconnectingInstagram={disconnectInstagram.isPending}
+    />
+  );
   if (tab === "calendario") return <><Calendar store={store} onNew={newPost} onEdit={setEditing} />{dialog}</>;
   if (tab === "metricas") return <MktMetrics store={store} />;
 
@@ -167,7 +209,7 @@ function PostDialog({ post, store, onClose, setStore }: { post: Post | null; sto
               {store.accounts.map((a) => {
                 const I = ICON[a.network];
                 const on = p.networks.includes(a.network);
-                const canPublish = a.network !== "whatsapp";
+                const canPublish = a.network !== "whatsapp" && a.network !== "instagram";
                 return (
                   <button
                     key={a.network}
@@ -175,7 +217,7 @@ function PostDialog({ post, store, onClose, setStore }: { post: Post | null; sto
                     disabled={!a.connected || !canPublish}
                     onClick={() => setP({ ...p, networks: on ? p.networks.filter((n) => n !== a.network) : [...p.networks, a.network] })}
                     className={cn("flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40", on ? "border-emerald bg-emerald/10 text-white" : "border-line text-dim hover:text-white")}
-                    title={!canPublish ? "A API oficial do WhatsApp não permite publicar no Status" : a.connected ? "" : "Conecte esta rede em 'Redes sociais'"}
+                    title={a.network === "whatsapp" ? "A API oficial do WhatsApp não permite publicar no Status" : a.network === "instagram" ? "A conexão da conta está disponível; a publicação pelo Xesma ainda não foi implementada" : a.connected ? "" : "Conecte esta rede em 'Redes sociais'"}
                     data-testid={`mkt-post-network-${a.network}`}
                   >
                     <I className="size-3.5" style={{ color: NETWORK_META[a.network].color }} /> {NETWORK_META[a.network].label}
@@ -204,8 +246,35 @@ function PostDialog({ post, store, onClose, setStore }: { post: Post | null; sto
   );
 }
 
-function Networks({ store, setStore }: { store: MktStore; setStore: (fn: (s: MktStore) => MktStore) => void }) {
+function Networks({
+  store,
+  setStore,
+  instagramLoading,
+  instagramError,
+  onInstagramDisconnect,
+  disconnectingInstagram,
+}: {
+  store: MktStore;
+  setStore: (fn: (s: MktStore) => MktStore) => void;
+  instagramLoading: boolean;
+  instagramError: boolean;
+  onInstagramDisconnect: () => void;
+  disconnectingInstagram: boolean;
+}) {
   const [handles, setHandles] = useState<Record<string, string>>({});
+  const [searchParams, setSearchParams] = useSearchParams();
+  const instagramResult = searchParams.get("instagram");
+  useEffect(() => {
+    if (!instagramResult) return;
+    if (instagramResult === "connected") toast.success("Instagram conectado com sucesso");
+    else if (instagramResult === "not-configured") toast.error("O login do Instagram ainda não foi configurado pelo administrador");
+    else toast.error("Não foi possível conectar o Instagram. Confira as permissões e tente novamente.");
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("instagram");
+      return next;
+    }, { replace: true });
+  }, [instagramResult, setSearchParams]);
   return (
     <>
       <PageHeader title="Redes sociais" subtitle="Conecte as contas onde você vai publicar." />
@@ -221,7 +290,13 @@ function Networks({ store, setStore }: { store: MktStore; setStore: (fn: (s: Mkt
                 <div className="flex-1">
                   <p className="font-medium text-white">{m.label}</p>
                   <p className={cn("text-xs", a.connected && a.network !== "whatsapp" ? "text-emerald" : "text-dim")} data-testid={`mkt-network-status-${a.network}`}>
-                    {a.network === "whatsapp" ? "Status/Story não disponível para publicação automática" : a.connected ? `Conectado · @${a.handle}` : "Desconectado"}
+                    {a.network === "whatsapp"
+                      ? "Status/Story não disponível para publicação automática"
+                      : a.network === "instagram" && instagramLoading
+                        ? "Verificando conexão..."
+                        : a.network === "instagram" && instagramError
+                          ? "Não foi possível verificar a conexão"
+                          : a.connected ? `Conectado · @${a.handle}` : "Desconectado"}
                   </p>
                 </div>
               </div>
@@ -229,6 +304,16 @@ function Networks({ store, setStore }: { store: MktStore; setStore: (fn: (s: Mkt
                 <p className="mt-4 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">
                   A API oficial não publica no Status. Prepare o conteúdo pelo editor de posts, baixe a imagem e publique manualmente em Atualizações → Meu status no WhatsApp.
                 </p>
+              ) : a.network === "instagram" ? (
+                <Button
+                  variant={a.connected ? "outline" : "default"}
+                  className="mt-4 w-full"
+                  onClick={() => a.connected ? onInstagramDisconnect() : window.location.assign(apiUrl("/marketing/instagram/start"))}
+                  disabled={instagramLoading || instagramError || disconnectingInstagram}
+                  data-testid={a.connected ? "mkt-network-disconnect-instagram" : "mkt-network-connect-instagram"}
+                >
+                  {disconnectingInstagram ? "Desconectando..." : a.connected ? "Desconectar do Xesma" : "Conectar com Instagram"}
+                </Button>
               ) : a.connected ? (
                 <Button variant="outline" className="mt-4 w-full" onClick={() => setStore((s) => ({ ...s, accounts: s.accounts.map((x) => (x.network === a.network ? { ...x, connected: false } : x)) }))} data-testid={`mkt-network-disconnect-${a.network}`}>Desconectar</Button>
               ) : (
@@ -250,7 +335,7 @@ function Networks({ store, setStore }: { store: MktStore; setStore: (fn: (s: Mkt
           );
         })}
       </div>
-      <p className="mt-4 text-xs text-dim">As conexões de Instagram, Facebook, TikTok, LinkedIn e YouTube ainda são demonstrações: publicação real exige configurar e aprovar OAuth/API de cada plataforma. O WhatsApp Status não possui publicação disponível pela API oficial.</p>
+      <p className="mt-4 text-xs text-dim">A conexão do Instagram usa o Login para Empresas da Meta, mas a publicação pelo Xesma ainda não está implementada. Facebook, TikTok, LinkedIn e YouTube continuam em demonstração. O WhatsApp Status não possui publicação automática pela API oficial.</p>
     </>
   );
 }

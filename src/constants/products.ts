@@ -100,7 +100,8 @@ export const PRODUCTS: Record<ProductId, ProductDef> = {
     tabs: [
       { slug: "painel", label: "Visão geral" }, { slug: "checkout", label: "Checkout" },
       { slug: "chaves", label: "Chaves API" }, { slug: "transacoes", label: "Transações" },
-      { slug: "ledger", label: "Ledger" }, { slug: "webhooks", label: "Webhooks" }, { slug: "docs", label: "Documentação" },
+      { slug: "ledger", label: "Ledger" }, { slug: "repasses", label: "Repasses" },
+      { slug: "webhooks", label: "Webhooks" }, { slug: "docs", label: "Documentação" },
     ],
     pitch: "Orquestrador de pagamentos, checkout, billing e ledger.",
   },

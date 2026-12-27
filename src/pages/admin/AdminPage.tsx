@@ -17,6 +17,7 @@ interface AdminUser { user_id: string; email: string; full_name: string; company
 interface Overview { users: number; active: number; blocked: number; paying: number; by_product: Record<string, number>; email_domains: number; emails_month: number }
 interface PostalStatus { configured: boolean; base_url: string; test_from: string; tested_at: string | null; webhook_configured: boolean }
 interface GoogleOAuthStatus { configured: boolean; client_id: string; source: "database" | "environment" | null; redirect_uri: string }
+interface InstagramOAuthStatus { configured: boolean; app_id: string; config_id: string; source: "database" | "environment" | null; redirect_uri: string }
 interface BillingSummary { paid: number; pending: number; failed: number; canceled_subscriptions: number; revenue: { currency: string; amount_cents: number; transactions: number }[] }
 interface BillingTransaction { session_id: string; user_email: string; user_name: string; product: string; plan_id: string; interval: string; status: string; amount_cents: number; currency: string; created_at: string; updated_at: string }
 interface AdminAccess { is_admin: boolean; is_owner: boolean; role: "owner" | "full" | "limited" | null; permissions: string[] }
@@ -140,6 +141,7 @@ function Admin({ access }: { access: AdminAccess }) {
             {can("platform_settings") && (
               <>
                 <GoogleOAuthPanel />
+                <InstagramOAuthPanel />
               </>
             )}
             {access.is_owner && <PostalEmailApiPanel />}
@@ -889,6 +891,123 @@ function GoogleOAuthPanel() {
           )}
           <div>
             <Button type="submit" disabled={save.isPending || config.isLoading} data-testid="admin-google-config-save">
+              {save.isPending ? "Salvando..." : "Salvar configuração"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Panel>
+  );
+}
+
+function InstagramOAuthPanel() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [appId, setAppId] = useState("");
+  const [configId, setConfigId] = useState("");
+  const [appSecret, setAppSecret] = useState("");
+  const config = useQuery({
+    queryKey: ["admin-instagram-oauth"],
+    queryFn: () => apiGet<InstagramOAuthStatus>("/admin/instagram-oauth"),
+  });
+  const save = useMutation({
+    mutationFn: () => apiPut("/admin/instagram-oauth", {
+      app_id: appId.trim(),
+      config_id: configId.trim(),
+      ...(appSecret ? { app_secret: appSecret } : {}),
+    }),
+    onSuccess: () => {
+      setAppId("");
+      setConfigId("");
+      setAppSecret("");
+      qc.invalidateQueries({ queryKey: ["admin-instagram-oauth"] });
+      toast.success("Configuração do Instagram salva");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+
+  return (
+    <Panel className="mb-6" data-testid="admin-instagram-oauth">
+      <div className="flex flex-wrap items-center gap-3">
+        <ShieldCheck className="size-4 text-cyan" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm text-white">Login do Instagram</p>
+          <p className="text-xs text-dim">
+            {config.data?.configured ? "Configurado" : "Ainda não configurado"}
+            {config.data?.source === "environment" ? " · gerenciado pelas variáveis do servidor" : ""}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          data-testid="admin-instagram-config-toggle"
+        >
+          {open ? "Fechar" : "Configurar"} <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        </Button>
+      </div>
+      {open && (
+        <form
+          className="mt-5 grid gap-4 border-t border-line pt-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate();
+          }}
+          data-testid="admin-instagram-config-form"
+        >
+          <p className="text-sm text-dim">
+            Informe o App ID e o App Secret da Meta, além do ID da configuração de Login para Empresas. O segredo fica criptografado no backend e não será exibido novamente.
+          </p>
+          <label className="grid gap-1.5 text-sm text-[#CCCCCC]">
+            Meta App ID
+            <input
+              className={fieldCls}
+              value={appId || config.data?.app_id || ""}
+              onChange={(event) => setAppId(event.target.value)}
+              autoComplete="off"
+              inputMode="numeric"
+              required
+              data-testid="admin-instagram-app-id"
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm text-[#CCCCCC]">
+            ID da configuração de Login para Empresas
+            <input
+              className={fieldCls}
+              value={configId || config.data?.config_id || ""}
+              onChange={(event) => setConfigId(event.target.value)}
+              autoComplete="off"
+              inputMode="numeric"
+              required
+              data-testid="admin-instagram-config-id"
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm text-[#CCCCCC]">
+            Meta App Secret
+            <input
+              className={fieldCls}
+              type="password"
+              value={appSecret}
+              onChange={(event) => setAppSecret(event.target.value)}
+              placeholder={config.data?.configured ? "Já configurado — preencha somente para substituir" : "Meta App Secret"}
+              autoComplete="new-password"
+              minLength={10}
+              required={!config.data?.configured}
+              data-testid="admin-instagram-app-secret"
+            />
+          </label>
+          {config.data?.redirect_uri && (
+            <div className="grid gap-1.5 text-sm">
+              <span className="text-[#CCCCCC]">URI de redirecionamento do Instagram</span>
+              <code className="break-all rounded-md border border-line bg-page px-3 py-2 text-xs text-cyan" data-testid="admin-instagram-redirect-uri">
+                {config.data.redirect_uri}
+              </code>
+              <span className="text-xs text-dim">Cadastre este endereço em Login do Facebook para Empresas → Configurações → URIs de redirecionamento OAuth.</span>
+            </div>
+          )}
+          <div>
+            <Button type="submit" disabled={save.isPending || config.isLoading} data-testid="admin-instagram-config-save">
               {save.isPending ? "Salvando..." : "Salvar configuração"}
             </Button>
           </div>
