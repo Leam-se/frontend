@@ -3,11 +3,11 @@ import { Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthMe } from "@/shared/auth";
 import { toast } from "sonner";
-import { Ban, CheckCircle2, LogOut, Plus, ShieldCheck, Users } from "lucide-react";
+import { Ban, CheckCircle2, ChevronDown, LogOut, Plus, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Panel, StatCard, fieldCls } from "@/components/common/ui";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiGet, apiPost, apiPut } from "@/lib/api";
 import { endSession } from "@/lib/session";
 import { errorMessage } from "@/shared/SubscriptionContext";
 import { BRAND, PRODUCTS, type ProductId } from "@/constants/products";
@@ -16,6 +16,7 @@ import type { PlanOut } from "@/shared/types";
 interface AdminUser { user_id: string; email: string; full_name: string; company_name: string; country: string; doc_type: string; doc_masked: string; blocked: boolean; created_at: string; products: { product: string; plan_id: string; interval: string; source: string; expires_at: string | null }[] }
 interface Overview { users: number; active: number; blocked: number; paying: number; by_product: Record<string, number>; email_domains: number; emails_month: number }
 interface ProviderStatus { api_key: boolean; webhook: boolean; webhook_url: string | null }
+interface GoogleOAuthStatus { configured: boolean; client_id: string; source: "database" | "environment" | null; redirect_uri: string }
 
 export default function AdminPage() {
   return (
@@ -64,6 +65,7 @@ function Admin() {
         {ov && Object.entries(ov.by_product).map(([p, n]) => <span key={p} className="rounded bg-line px-2 py-1 text-white">{PRODUCTS[p as ProductId]?.name}: {n} ativos</span>)}
         {ov && <span className="rounded bg-line px-2 py-1 text-white">Email API: {ov.email_domains} domínios · {ov.emails_month} e-mails no mês</span>}
       </div>
+      <GoogleOAuthPanel />
       <Panel className="mb-6">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <ShieldCheck className="size-4 text-cyan" /> Provedor de e-mail: chave {prov.data?.api_key ? "configurada" : "ausente"} · webhook de entregas {prov.data?.webhook ? `ativo (${prov.data.webhook_url ?? "env"})` : "não configurado"}
@@ -108,6 +110,109 @@ function Admin() {
       {grantFor && <GrantDialog user={grantFor} onClose={() => setGrantFor(null)} onDone={inv} />}
       {creating && <CreateDialog onClose={() => setCreating(false)} onDone={inv} />}
     </div>
+  );
+}
+
+function GoogleOAuthPanel() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
+  const config = useQuery({
+    queryKey: ["admin-google-oauth"],
+    queryFn: () => apiGet<GoogleOAuthStatus>("/admin/google-oauth"),
+  });
+  const save = useMutation({
+    mutationFn: () => apiPut("/admin/google-oauth", {
+      client_id: clientId.trim(),
+      ...(clientSecret ? { client_secret: clientSecret } : {}),
+    }),
+    onSuccess: () => {
+      setClientId("");
+      setClientSecret("");
+      qc.invalidateQueries({ queryKey: ["admin-google-oauth"] });
+      qc.invalidateQueries({ queryKey: ["auth-config"] });
+      toast.success("Configuração do Google salva");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+
+  return (
+    <Panel className="mb-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <ShieldCheck className="size-4 text-cyan" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm text-white">Login com Google</p>
+          <p className="text-xs text-dim">
+            {config.data?.configured ? "Configurado e disponível" : "Ainda não configurado"}
+            {config.data?.source === "environment" ? " · gerenciado pelas variáveis do Render" : ""}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          data-testid="admin-google-config-toggle"
+        >
+          {open ? "Fechar" : "Configurar"} <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        </Button>
+      </div>
+      {open && (
+        <form
+          className="mt-5 grid gap-4 border-t border-line pt-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate();
+          }}
+          data-testid="admin-google-config-form"
+        >
+          <p className="text-sm text-dim">
+            Cole as credenciais OAuth 2.0 do tipo Aplicativo da Web criadas no Google Cloud. O Client Secret fica guardado no backend e nunca é exibido novamente.
+          </p>
+          <label className="grid gap-1.5 text-sm text-[#CCCCCC]">
+            Client ID
+            <input
+              className={fieldCls}
+              value={clientId || config.data?.client_id || ""}
+              onChange={(event) => setClientId(event.target.value)}
+              placeholder="...apps.googleusercontent.com"
+              autoComplete="off"
+              required
+              data-testid="admin-google-client-id"
+            />
+          </label>
+          <label className="grid gap-1.5 text-sm text-[#CCCCCC]">
+            Client Secret
+            <input
+              className={fieldCls}
+              type="password"
+              value={clientSecret}
+              onChange={(event) => setClientSecret(event.target.value)}
+              placeholder={config.data?.configured ? "Já configurado — preencha somente para substituir" : "Client Secret do Google"}
+              autoComplete="new-password"
+              minLength={10}
+              required={!config.data?.configured}
+              data-testid="admin-google-client-secret"
+            />
+          </label>
+          {config.data?.redirect_uri && (
+            <div className="grid gap-1.5 text-sm">
+              <span className="text-[#CCCCCC]">URI de redirecionamento autorizado</span>
+              <code className="break-all rounded-md border border-line bg-page px-3 py-2 text-xs text-cyan" data-testid="admin-google-redirect-uri">
+                {config.data.redirect_uri}
+              </code>
+              <span className="text-xs text-dim">Adicione esta URI em Google Cloud → APIs e serviços → Credenciais → URIs de redirecionamento autorizados.</span>
+            </div>
+          )}
+          <div>
+            <Button type="submit" disabled={save.isPending || config.isLoading} data-testid="admin-google-config-save">
+              {save.isPending ? "Salvando..." : "Salvar configuração"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Panel>
   );
 }
 
