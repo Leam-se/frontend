@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthMe } from "@/shared/auth";
 import { toast } from "sonner";
-import { Ban, CheckCircle2, ChevronDown, LogOut, Plus, ShieldCheck, Users } from "lucide-react";
+import { Ban, CheckCircle2, ChevronDown, CreditCard, LayoutDashboard, LogOut, Plus, ShieldCheck, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Panel, StatCard, fieldCls } from "@/components/common/ui";
@@ -17,6 +17,9 @@ interface AdminUser { user_id: string; email: string; full_name: string; company
 interface Overview { users: number; active: number; blocked: number; paying: number; by_product: Record<string, number>; email_domains: number; emails_month: number }
 interface ProviderStatus { api_key: boolean; webhook: boolean; webhook_url: string | null }
 interface GoogleOAuthStatus { configured: boolean; client_id: string; source: "database" | "environment" | null; redirect_uri: string }
+interface BillingSummary { paid: number; pending: number; failed: number; canceled_subscriptions: number; revenue: { currency: string; amount_cents: number; transactions: number }[] }
+interface BillingTransaction { session_id: string; user_email: string; user_name: string; product: string; plan_id: string; interval: string; status: string; amount_cents: number; currency: string; created_at: string; updated_at: string }
+type AdminSection = "overview" | "users" | "billing";
 
 export default function AdminPage() {
   return (
@@ -35,6 +38,7 @@ function AdminGate() {
 
 function Admin() {
   const qc = useQueryClient();
+  const [section, setSection] = useState<AdminSection>("overview");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [grantFor, setGrantFor] = useState<AdminUser | null>(null);
@@ -49,66 +53,109 @@ function Admin() {
   const hook = useMutation({ mutationFn: () => apiPost<{ url: string }>("/admin/email-provider/webhook"), onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["admin-provider"] }); toast.success(`Webhook registrado: ${r.url}`); }, onError: onErr });
 
   return (
-    <div className="min-h-dvh bg-page px-4 py-6 text-[#CCCCCC] sm:px-8" data-testid="admin-page">
-      <header className="mb-6 flex items-center gap-3">
-        <img src={BRAND.logo} alt="xesma" className="size-8" />
-        <div className="flex-1"><h1 className="font-heading text-xl font-semibold text-white">Administração xesma</h1><p className="text-xs text-dim">Dono do software · não é contado como usuário</p></div>
-        <Button variant="outline" onClick={() => endSession("/")} data-testid="admin-logout"><LogOut className="size-4" /> Sair</Button>
-      </header>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Usuários / empresas" value={ov?.users ?? "—"} testId="admin-stat-users" />
-        <StatCard label="Ativos" value={ov?.active ?? "—"} color="#10B981" testId="admin-stat-active" />
-        <StatCard label="Suspensos" value={ov?.blocked ?? "—"} color="#F87171" testId="admin-stat-blocked" />
-        <StatCard label="Pagantes (Stripe)" value={ov?.paying ?? "—"} color="#FBBF24" testId="admin-stat-paying" />
-      </div>
-      <div className="mb-6 flex flex-wrap gap-2 text-xs">
-        {ov && Object.entries(ov.by_product).map(([p, n]) => <span key={p} className="rounded bg-line px-2 py-1 text-white">{PRODUCTS[p as ProductId]?.name}: {n} ativos</span>)}
-        {ov && <span className="rounded bg-line px-2 py-1 text-white">Email API: {ov.email_domains} domínios · {ov.emails_month} e-mails no mês</span>}
-      </div>
-      <GoogleOAuthPanel />
-      <Panel className="mb-6">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <ShieldCheck className="size-4 text-cyan" /> Provedor de e-mail: chave {prov.data?.api_key ? "configurada" : "ausente"} · webhook de entregas {prov.data?.webhook ? `ativo (${prov.data.webhook_url ?? "env"})` : "não configurado"}
-          <Button size="sm" variant="outline" className="ml-auto" onClick={() => hook.mutate()} disabled={hook.isPending} data-testid="admin-setup-webhook">Registrar webhook de entregas</Button>
+    <div className="min-h-dvh bg-page text-[#CCCCCC] lg:flex" data-testid="admin-page">
+      <aside className="border-b border-line bg-panel p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r lg:p-5">
+        <div className="mb-5 flex items-center gap-3 lg:mb-8">
+          <img src={BRAND.logo} alt="xesma" className="size-8" />
+          <div><p className="font-heading font-semibold text-white">xesma</p><p className="text-xs text-dim">Administração</p></div>
         </div>
-      </Panel>
-      <Panel>
-        <div className="mb-3 flex flex-wrap gap-2">
-          <input className={`${fieldCls} max-w-xs`} placeholder="Buscar nome, empresa ou e-mail" value={q} onChange={(e) => setQ(e.target.value)} data-testid="admin-search" />
-          <select className={`${fieldCls} w-40`} value={status} onChange={(e) => setStatus(e.target.value)} data-testid="admin-filter">
-            <option value="">Todos</option><option value="active">Ativos</option><option value="blocked">Suspensos</option>
-          </select>
-          <Button className="ml-auto" onClick={() => setCreating(true)} data-testid="admin-create-user"><Plus className="size-4" /> Criar conta</Button>
+        <nav className="flex gap-2 overflow-x-auto lg:flex-col" aria-label="Menu de administração">
+          {([
+            ["overview", "Visão geral", LayoutDashboard],
+            ["users", "Usuários", Users],
+            ["billing", "Faturamento", CreditCard],
+          ] as const).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setSection(id)}
+              className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                section === id ? "bg-cyan/10 text-cyan" : "text-[#AEB6BE] hover:bg-white/5 hover:text-white"
+              }`}
+              aria-current={section === id ? "page" : undefined}
+              data-testid={`admin-nav-${id}`}
+            >
+              <Icon className="size-4" />{label}
+            </button>
+          ))}
+        </nav>
+        <div className="mt-5 flex items-center justify-between border-t border-line pt-4 lg:mt-auto">
+          <p className="text-xs text-dim">Painel do proprietário</p>
+          <Button variant="outline" size="sm" onClick={() => endSession("/")} data-testid="admin-logout"><LogOut className="size-4" /> Sair</Button>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-sm" data-testid="admin-users-table">
-            <thead className="text-xs uppercase text-dim"><tr><th className="py-2">Usuário</th><th>Empresa</th><th>Documento</th><th>Planos ativos</th><th>Status</th><th /></tr></thead>
-            <tbody className="divide-y divide-line">
-              {users.data?.map((u) => (
-                <tr key={u.user_id} data-testid={`admin-user-${u.user_id}`}>
-                  <td className="py-2"><p className="text-white">{u.full_name}</p><p className="text-xs text-dim">{u.email}</p></td>
-                  <td>{u.company_name}<p className="text-xs text-dim">{u.country}</p></td>
-                  <td className="text-xs">{u.doc_type} {u.doc_masked}</td>
-                  <td className="text-xs">{u.products.map((p) => (
-                    <span key={p.product} className="mr-1 inline-flex items-center gap-1 rounded bg-line px-1.5 py-0.5 text-white">{PRODUCTS[p.product as ProductId]?.name} · {p.plan_id}
-                      <button className="text-dim hover:text-red-400" onClick={() => confirm("Remover este plano?") && revoke.mutate({ id: u.user_id, product: p.product })} aria-label="Remover plano">×</button></span>
-                  ))}{!u.products.length && <span className="text-dim">Link na Bio grátis</span>}</td>
-                  <td>{u.blocked ? <span className="text-red-400">Suspenso</span> : <span className="text-emerald">Ativo</span>}</td>
-                  <td className="space-x-1 whitespace-nowrap text-right">
-                    <Button size="sm" variant="outline" onClick={() => setGrantFor(u)} data-testid={`admin-grant-${u.user_id}`}>Liberar plano</Button>
-                    {u.blocked
-                      ? <Button size="sm" variant="outline" onClick={() => setActive.mutate({ id: u.user_id, active: true })} data-testid={`admin-activate-${u.user_id}`}><CheckCircle2 className="size-3.5" /> Reativar</Button>
-                      : <Button size="sm" variant="outline" onClick={() => confirm(`Suspender ${u.full_name}? O acesso é bloqueado na hora.`) && setActive.mutate({ id: u.user_id, active: false })} data-testid={`admin-suspend-${u.user_id}`}><Ban className="size-3.5" /> Dar baixa</Button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!users.data?.length && <p className="flex items-center justify-center gap-2 py-8 text-sm text-dim"><Users className="size-4" /> Nenhum usuário</p>}
-        </div>
-      </Panel>
-      {grantFor && <GrantDialog user={grantFor} onClose={() => setGrantFor(null)} onDone={inv} />}
-      {creating && <CreateDialog onClose={() => setCreating(false)} onDone={inv} />}
+      </aside>
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-8">
+        <header className="mb-6">
+          <h1 className="font-heading text-2xl font-semibold text-white">
+            {section === "overview" ? "Visão geral" : section === "users" ? "Usuários e empresas" : "Faturamento"}
+          </h1>
+          <p className="mt-1 text-sm text-dim">Administração da plataforma Xesma</p>
+        </header>
+
+        {section === "overview" && (
+          <>
+            <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <StatCard label="Usuários / empresas" value={ov?.users ?? "—"} testId="admin-stat-users" />
+              <StatCard label="Ativos" value={ov?.active ?? "—"} color="#10B981" testId="admin-stat-active" />
+              <StatCard label="Suspensos" value={ov?.blocked ?? "—"} color="#F87171" testId="admin-stat-blocked" />
+              <StatCard label="Pagantes (Stripe)" value={ov?.paying ?? "—"} color="#FBBF24" testId="admin-stat-paying" />
+            </div>
+            <div className="mb-6 flex flex-wrap gap-2 text-xs">
+              {ov && Object.entries(ov.by_product).map(([p, n]) => <span key={p} className="rounded bg-line px-2 py-1 text-white">{PRODUCTS[p as ProductId]?.name}: {n} ativos</span>)}
+              {ov && <span className="rounded bg-line px-2 py-1 text-white">Email API: {ov.email_domains} domínios · {ov.emails_month} e-mails no mês</span>}
+            </div>
+            <GoogleOAuthPanel />
+            <Panel className="mb-6">
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <ShieldCheck className="size-4 text-cyan" /> Provedor de e-mail: chave {prov.data?.api_key ? "configurada" : "ausente"} · webhook de entregas {prov.data?.webhook ? `ativo (${prov.data.webhook_url ?? "env"})` : "não configurado"}
+                <Button size="sm" variant="outline" className="ml-auto" onClick={() => hook.mutate()} disabled={hook.isPending} data-testid="admin-setup-webhook">Registrar webhook de entregas</Button>
+              </div>
+            </Panel>
+          </>
+        )}
+
+        {section === "users" && (
+          <Panel>
+            <div className="mb-3 flex flex-wrap gap-2">
+              <input className={`${fieldCls} max-w-xs`} placeholder="Buscar nome, empresa ou e-mail" value={q} onChange={(e) => setQ(e.target.value)} data-testid="admin-search" />
+              <select className={`${fieldCls} w-40`} value={status} onChange={(e) => setStatus(e.target.value)} data-testid="admin-filter">
+                <option value="">Todos</option><option value="active">Ativos</option><option value="blocked">Suspensos</option>
+              </select>
+              <Button className="ml-auto" onClick={() => setCreating(true)} data-testid="admin-create-user"><Plus className="size-4" /> Criar conta</Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] text-left text-sm" data-testid="admin-users-table">
+                <thead className="text-xs uppercase text-dim"><tr><th className="py-2">Usuário</th><th>Empresa</th><th>Documento</th><th>Planos ativos</th><th>Status</th><th /></tr></thead>
+                <tbody className="divide-y divide-line">
+                  {users.data?.map((u) => (
+                    <tr key={u.user_id} data-testid={`admin-user-${u.user_id}`}>
+                      <td className="py-2"><p className="text-white">{u.full_name}</p><p className="text-xs text-dim">{u.email}</p></td>
+                      <td>{u.company_name}<p className="text-xs text-dim">{u.country}</p></td>
+                      <td className="text-xs">{u.doc_type} {u.doc_masked}</td>
+                      <td className="text-xs">{u.products.map((p) => (
+                        <span key={p.product} className="mr-1 inline-flex items-center gap-1 rounded bg-line px-1.5 py-0.5 text-white">{PRODUCTS[p.product as ProductId]?.name} · {p.plan_id}
+                          <button className="text-dim hover:text-red-400" onClick={() => confirm("Remover este plano?") && revoke.mutate({ id: u.user_id, product: p.product })} aria-label="Remover plano">×</button></span>
+                      ))}{!u.products.length && <span className="text-dim">Link na Bio grátis</span>}</td>
+                      <td>{u.blocked ? <span className="text-red-400">Suspenso</span> : <span className="text-emerald">Ativo</span>}</td>
+                      <td className="space-x-1 whitespace-nowrap text-right">
+                        <Button size="sm" variant="outline" onClick={() => setGrantFor(u)} data-testid={`admin-grant-${u.user_id}`}>Liberar plano</Button>
+                        {u.blocked
+                          ? <Button size="sm" variant="outline" onClick={() => setActive.mutate({ id: u.user_id, active: true })} data-testid={`admin-activate-${u.user_id}`}><CheckCircle2 className="size-3.5" /> Reativar</Button>
+                          : <Button size="sm" variant="outline" onClick={() => confirm(`Suspender ${u.full_name}? O acesso é bloqueado na hora.`) && setActive.mutate({ id: u.user_id, active: false })} data-testid={`admin-suspend-${u.user_id}`}><Ban className="size-3.5" /> Dar baixa</Button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!users.data?.length && <p className="flex items-center justify-center gap-2 py-8 text-sm text-dim"><Users className="size-4" /> Nenhum usuário</p>}
+            </div>
+          </Panel>
+        )}
+
+        {section === "billing" && <BillingPanel />}
+        {grantFor && <GrantDialog user={grantFor} onClose={() => setGrantFor(null)} onDone={inv} />}
+        {creating && <CreateDialog onClose={() => setCreating(false)} onDone={inv} />}
+      </main>
     </div>
   );
 }
@@ -213,6 +260,116 @@ function GoogleOAuthPanel() {
         </form>
       )}
     </Panel>
+  );
+}
+
+function BillingPanel() {
+  const [filter, setFilter] = useState<"all" | "paid" | "pending" | "canceled" | "failed">("all");
+  const summary = useQuery({
+    queryKey: ["admin-billing-summary"],
+    queryFn: () => apiGet<BillingSummary>("/admin/billing/summary"),
+  });
+  const transactions = useQuery({
+    queryKey: ["admin-billing-transactions", filter],
+    queryFn: () => apiGet<BillingTransaction[]>(`/admin/billing/transactions?status=${filter}`),
+  });
+  const formatAmount = (cents: number, currency: string) => currency
+    ? new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(cents / 100)
+    : (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+  const labels: Record<string, string> = {
+    paid: "Pago",
+    pending: "Pendente",
+    canceled: "Cancelado",
+    failed: "Falhou",
+    refunded: "Reembolsado",
+    partially_refunded: "Reembolso parcial",
+  };
+  const filters: { id: typeof filter; label: string }[] = [
+    { id: "all", label: "Todas" },
+    { id: "paid", label: "Pagas" },
+    { id: "pending", label: "Pendentes" },
+    { id: "canceled", label: "Canceladas" },
+    { id: "failed", label: "Falhas" },
+  ];
+
+  return (
+    <div className="space-y-6" data-testid="admin-billing">
+      {summary.isError && <Panel><p className="text-sm text-red-400">Não foi possível carregar o resumo financeiro.</p></Panel>}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Receita confirmada"
+          value={summary.data ? (
+            summary.data.revenue.length
+              ? <span className="flex flex-col gap-1 text-sm">{summary.data.revenue.map((item) => <span key={item.currency}>{formatAmount(item.amount_cents, item.currency)} {item.currency}</span>)}</span>
+              : "—"
+          ) : "—"}
+          hint="Totais separados por moeda"
+          testId="admin-billing-revenue"
+        />
+        <StatCard label="Pagamentos confirmados" value={summary.data?.paid ?? "—"} color="#10B981" testId="admin-billing-paid" />
+        <StatCard label="Pagamentos pendentes" value={summary.data?.pending ?? "—"} color="#FBBF24" testId="admin-billing-pending" />
+        <StatCard label="Assinaturas canceladas" value={summary.data?.canceled_subscriptions ?? "—"} color="#F87171" testId="admin-billing-canceled" />
+      </div>
+
+      <Panel>
+        <h2 className="mb-3 font-heading text-base font-semibold text-white">Receita total por moeda</h2>
+        {summary.isLoading ? <p className="text-sm text-dim">Carregando...</p> : summary.data?.revenue.length ? (
+          <div className="flex flex-wrap gap-3">
+            {summary.data.revenue.map((item) => (
+              <div key={item.currency || "unknown"} className="min-w-48 rounded-lg border border-line px-4 py-3">
+                <p className="text-xs text-dim">{item.currency || "Moeda não informada"} · {item.transactions} pagamentos</p>
+                <p className="mt-1 text-xl font-semibold text-white">{formatAmount(item.amount_cents, item.currency)}</p>
+              </div>
+            ))}
+          </div>
+        ) : <p className="text-sm text-dim">Ainda não há pagamentos confirmados.</p>}
+        {!!summary.data?.failed && <p className="mt-3 text-xs text-dim">Tentativas com falha: {summary.data.failed}</p>}
+      </Panel>
+
+      <Panel>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-heading text-base font-semibold text-white">Transações</h2>
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtrar transações">
+            {filters.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={filter === item.id}
+                onClick={() => setFilter(item.id)}
+                className={`rounded-md px-3 py-1.5 text-xs ${filter === item.id ? "bg-cyan/10 text-cyan" : "bg-line text-dim hover:text-white"}`}
+                data-testid={`admin-billing-filter-${item.id}`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {transactions.isError && <p className="py-6 text-center text-sm text-red-400">Não foi possível carregar as transações.</p>}
+        {transactions.isLoading ? <p className="py-6 text-center text-sm text-dim">Carregando transações...</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-sm" data-testid="admin-billing-table">
+              <thead className="text-xs uppercase text-dim">
+                <tr><th className="py-2">Cliente</th><th>Plano</th><th>Valor</th><th>Status</th><th>Data</th></tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {transactions.data?.map((tx) => (
+                  <tr key={tx.session_id} data-testid={`admin-billing-transaction-${tx.session_id}`}>
+                    <td className="py-3"><p className="text-white">{tx.user_name || tx.user_email || "Cliente"}</p>{tx.user_name && <p className="text-xs text-dim">{tx.user_email}</p>}</td>
+                    <td>{tx.product || "—"}{tx.plan_id ? <p className="text-xs text-dim">{tx.plan_id}{tx.interval ? ` · ${tx.interval}` : ""}</p> : null}</td>
+                    <td className="whitespace-nowrap">{formatAmount(tx.amount_cents, tx.currency)}</td>
+                    <td><span className={tx.status === "paid" ? "text-emerald" : tx.status === "pending" ? "text-amber-400" : "text-red-400"}>{labels[tx.status] ?? tx.status}</span></td>
+                    <td className="whitespace-nowrap text-xs text-dim">{tx.created_at ? new Date(tx.created_at).toLocaleString("pt-BR") : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!transactions.isError && !transactions.data?.length && <p className="py-8 text-center text-sm text-dim">Nenhuma transação encontrada.</p>}
+          </div>
+        )}
+        <p className="mt-3 text-xs text-dim">Exibindo até 200 transações mais recentes. A receita considera pagamentos confirmados e é separada por moeda.</p>
+      </Panel>
+    </div>
   );
 }
 
