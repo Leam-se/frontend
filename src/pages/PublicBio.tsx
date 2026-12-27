@@ -52,9 +52,7 @@ export default function PublicBio() {
   return (
     <div className="min-h-dvh w-full bg-black" data-testid="public-bio">
       {q.data.is_owner && (
-        <p className="mx-auto mb-3 max-w-sm rounded-lg border border-cyan/30 bg-cyan/10 px-3 py-2 text-center text-xs text-cyan" data-testid="public-bio-owner-note">
-          Você é o dono desta página: suas visitas e cliques não entram nas métricas.
-        </p>
+        <p className="mx-auto mb-3 max-w-sm rounded-lg border border-cyan/30 bg-cyan/10 px-3 py-2 text-center text-xs text-cyan" data-testid="public-bio-owner-note"></p>
       )}
       <div className="w-full">
         <BioPreview page={q.data.page} pro={q.data.pro} actions={actions} publicMode />

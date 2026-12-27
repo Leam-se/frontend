@@ -12,11 +12,11 @@ const LEGAL_LINKS = [
 ] as const;
 
 const SOCIALS = [
-  { label: "YouTube", href: "https://www.youtube.com/@xesma", Icon: SiYoutube },
-  { label: "TikTok", href: "https://www.tiktok.com/@xesma", Icon: SiTiktok },
-  { label: "Facebook", href: "https://www.facebook.com/xesma", Icon: SiFacebook },
-  { label: "Instagram", href: "https://www.instagram.com/xesma", Icon: SiInstagram },
-  { label: "LinkedIn", href: "https://www.linkedin.com/company/xesma", Icon: Linkedin },
+  { label: "YouTube", href: "https://www.xesma.com", Icon: SiYoutube },
+  { label: "TikTok", href: "https://www.xesma.com", Icon: SiTiktok },
+  { label: "Facebook", href: "https://www.xesma.com", Icon: SiFacebook },
+  { label: "Instagram", href: "https://www.xesma.com", Icon: SiInstagram },
+  { label: "LinkedIn", href: "https://www.linkedin.com/company/xesma/", Icon: Linkedin },
 ] as const;
 
 export function SiteFooter() {

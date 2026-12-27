@@ -193,8 +193,7 @@ export function SiteHeader() {
             <Link to="/app" className="rounded-full border border-white/20 px-4 py-2 text-white transition-colors hover:border-[#22D3EE] sm:px-5" data-testid="landing-open-app">Abrir painel</Link>
           ) : (
             <>
-              <Link to="/login" className="hidden transition-colors hover:text-white sm:inline" data-testid="landing-sign-in">Entrar</Link>
-              <Link to="/sign-up" className="rounded-full bg-white px-4 py-2 font-normal text-black transition-opacity hover:opacity-85 sm:px-5" data-testid="landing-sign-up">Criar conta</Link>
+              <Link to="/login" className="rounded-md bg-white px-3 py-2 font-normal text-black transition-opacity hover:opacity-85 sm:px-4" data-testid="landing-sign-up">Começa Agora</Link>
             </>
           )}
         </div>

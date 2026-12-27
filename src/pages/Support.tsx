@@ -8,8 +8,8 @@ import { useLocalStore, uid } from "@/hooks/useLocalStore";
 interface Ticket { id: string; subject: string; message: string; at: string; status: "aberto" | "respondido" }
 
 const FAQ = [
-  ["Como ativo um produto?", "Abra o produto na barra lateral e vá em Assinatura. Você pode pagar pelo Stripe ou ativar em modo teste."],
-  ["Posso trocar a moeda?", "Sim. Use o seletor de moeda no topo — os preços são convertidos a partir do real (BRL)."],
+  ["Como ativo um produto?", "Abra o produto na barra lateral e vá em Assinatura. Você pode fazer o pagamento"],
+  ["Posso trocar a moeda?", "Não. Use o seletor de moeda no topo — os preços são convertidos a partir do real (BRL)."],
   ["Meus dados ficam salvos?", "Os dados de cada produto ficam salvos neste navegador; assinaturas e cadastro ficam na sua conta."],
 ];
 

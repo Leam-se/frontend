@@ -17,7 +17,7 @@ export default function Terms() {
       <h2>4. Assinatura eletrônica</h2>
       <p>Os documentos assinados recebem protocolo e resumo criptográfico (SHA-256). A assinatura eletrônica simples não equivale a certificado digital ICP-Brasil; avalie se o seu caso exige assinatura qualificada.</p>
       <h2>5. Recursos em desenvolvimento</h2>
-      <p>Módulos marcados como "Em breve" ainda não estão disponíveis. Conexões com WhatsApp e redes sociais estão em fase de demonstração e não publicam conteúdo de forma automática.</p>
+      <p>Módulos marcados como "Em breve" ou com cadeato cinza, ainda não estão disponíveis. Conexões com WhatsApp e redes sociais estão em fase de demonstração e não publicam conteúdo de forma automática.</p>
       <h2>6. Cancelamento e reembolso</h2>
       <p>Você pode cancelar a qualquer momento na aba Assinatura do produto. Reembolsos seguem a Política de Reembolso.</p>
       <h2>7. Responsabilidade</h2>

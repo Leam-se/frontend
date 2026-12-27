@@ -19,7 +19,6 @@ export default function Landing() {
         <div aria-hidden className="pointer-events-none absolute right-[-10%] top-1/2 size-[70vh] -translate-y-1/2 rounded-full bg-[#0097B2]/20 blur-[140px]" />
         <img src={BRAND.logo} alt="" aria-hidden className="pointer-events-none absolute right-[6%] top-1/2 hidden h-[62vh] -translate-y-1/2 opacity-90 drop-shadow-[0_0_80px_rgba(0,151,178,0.35)] lg:block animate-rise" />
         <div className="relative w-full">
-          <p className="mb-8 text-[11px] font-light uppercase tracking-[0.5em] text-[#22D3EE] animate-rise">Plataforma de negócios</p>
           <h1 className="max-w-4xl text-5xl font-extralight leading-[1.02] tracking-[-0.03em] sm:text-7xl lg:text-[6.5rem] animate-rise">
             O futuro do Negocio,<br />
             <span className="font-light text-[#22D3EE]">Começa aqui.</span>
@@ -33,9 +32,6 @@ export default function Landing() {
           <div className="mt-12 flex flex-wrap items-center gap-6 animate-rise">
             <Link to={cta} className="group inline-flex items-center gap-3 rounded-full bg-white px-8 py-4 text-sm font-normal text-black transition-[gap,opacity] hover:gap-4 hover:opacity-90" data-testid="landing-cta">
               Começar com o Link na Bio grátis <ArrowUpRight className="size-4" />
-            </Link>
-            <Link to="/recursos" className="text-sm font-light text-[#9A9A9A] underline-offset-8 transition-colors hover:text-white hover:underline" data-testid="landing-see-products">
-              Conhecer recursos
             </Link>
           </div>
         </div>
