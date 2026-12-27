@@ -5,6 +5,7 @@ import { BRAND } from "@/constants/products";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { HomeShowcase } from "@/components/site/HomeShowcase";
+import { HomeDocumentSignatureCreative } from "@/components/site/HomeDocumentSignatureCreative";
 
 export default function Landing() {
   const { signedIn } = useAuthMe();
@@ -88,6 +89,7 @@ export default function Landing() {
         </div>
       </section>
 
+      <HomeDocumentSignatureCreative />
       <SiteFooter />
     </div>
   );

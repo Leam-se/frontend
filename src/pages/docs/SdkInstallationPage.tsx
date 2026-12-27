@@ -5,19 +5,19 @@ export default function SdkInstallationPage() {
   return (
     <DocsLayout title="SDK Node.js" description="Cliente JavaScript/TypeScript para usar Email API, Xesma Pagamento e Marketplace no backend do seu sistema.">
       <aside className="rounded-xl border border-amber-300/20 bg-amber-300/[0.05] p-4 text-sm leading-relaxed text-[#C8B98F]">
-        O nome do pacote é <code>@xesma/sdk</code>. Ele está incluído no repositório Xesma, mas ainda não foi publicado no npm; por isso, clientes externos ainda não conseguem instalá-lo pelo registro público.
+        O nome do pacote é <code>@xesma/xes</code>. Ele está incluído no repositório Xesma, mas ainda não foi publicado no npm; por isso, clientes externos ainda não conseguem instalá-lo pelo registro público.
       </aside>
       <section className="space-y-3">
         <h2 className="text-xl font-medium">1. Instalar para clientes (após publicação)</h2>
         <p className="text-sm leading-relaxed text-[#A7B2B8]">Quando a Xesma publicar o pacote no npm, qualquer projeto Node.js poderá instalar pelo nome:</p>
-        <CodeBlock title="Terminal">{`npm install @xesma/sdk`}</CodeBlock>
+        <CodeBlock title="Terminal">{`npm install @xesma/xes`}</CodeBlock>
         <p className="text-sm leading-relaxed text-[#A7B2B8]">Esse comando ainda não funcionará até a publicação do pacote pela Xesma.</p>
       </section>
       <section className="space-y-3">
         <h2 className="text-xl font-medium">Instalação local durante o desenvolvimento</h2>
         <p className="text-sm leading-relaxed text-[#A7B2B8]">Enquanto o SDK não estiver publicado, instale apontando para a pasta <code>sdk</code> dentro do repositório Xesma. O caminho varia conforme onde o repositório está salvo:</p>
         <CodeBlock title="Exemplo para esta máquina">{`npm install /app/sdk`}</CodeBlock>
-        <p className="text-sm text-[#A7B2B8]"><code>/app/sdk</code> é só o caminho local neste ambiente. O nome do pacote continua sendo <code>@xesma/sdk</code>.</p>
+        <p className="text-sm text-[#A7B2B8]"><code>/app/sdk</code> é só o caminho local neste ambiente. O nome do pacote continua sendo <code>@xesma/xes</code>.</p>
       </section>
       <section className="space-y-3">
         <h2 className="text-xl font-medium">2. Requisitos</h2>
@@ -38,7 +38,7 @@ XESMA_MARKETPLACE_API_KEY=mkt_live_SUA_CHAVE`}</CodeBlock>
       </section>
       <section className="space-y-3">
         <h2 className="text-xl font-medium">4. Usar no backend</h2>
-        <CodeBlock title="JavaScript / TypeScript">{`import { XesmaClient } from "@xesma/sdk";
+        <CodeBlock title="JavaScript / TypeScript">{`import { XesmaClient } from "@xesma/xes";
 
 const xesma = new XesmaClient({
   baseUrl: process.env.XESMA_API_BASE,
