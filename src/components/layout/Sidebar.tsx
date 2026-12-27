@@ -51,15 +51,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <div className="group/sidebar flex h-full w-full flex-col bg-panel" data-testid="sidebar">
       <div className="flex h-10 shrink-0 items-center justify-between gap-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-dim">
         <div className="flex items-center gap-1">
-          {!onNavigate && (
-            <button
-              onClick={() => setCollapsed(true)}
-              className="grid size-7 place-items-center rounded text-dim opacity-0 transition-opacity duration-150 hover:bg-line hover:text-white focus-visible:opacity-100 group-hover/sidebar:opacity-100"
-              aria-label="Ocultar módulos" title="Ocultar módulos" data-testid="sidebar-collapse-button"
-            >
-              <PanelLeftClose className="size-4" />
-            </button>
-          )}
+          <button
+            onClick={() => onNavigate ? onNavigate() : setCollapsed(true)}
+            className="grid size-7 place-items-center rounded text-dim transition-colors hover:bg-line hover:text-white"
+            aria-label={onNavigate ? "Fechar menu" : "Recolher menu lateral"}
+            title={onNavigate ? "Fechar menu" : "Recolher menu lateral"}
+            data-testid="sidebar-collapse-button"
+          >
+            <PanelLeftClose className="size-4" />
+          </button>
           <span className="pl-1">Módulos</span>
         </div>
         <div className="flex items-center gap-0.5 normal-case tracking-normal">

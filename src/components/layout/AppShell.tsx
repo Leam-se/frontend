@@ -59,10 +59,10 @@ function Workbench() {
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-activity text-[#CCCCCC]">
       <div className="flex min-h-0 w-full flex-1 gap-0">
         {collapsed ? (
-          <div className="group/rail relative hidden w-2 shrink-0 lg:block" data-testid="explorer-rail">
+          <div className="hidden w-10 shrink-0 justify-center border-r border-line bg-panel pt-2 lg:flex" data-testid="explorer-rail">
             <button
               onClick={() => setCollapsed(false)}
-              className="absolute left-0 top-2 z-20 grid size-8 place-items-center rounded-md border border-line bg-elevated text-dim opacity-0 shadow-lg transition-[opacity,transform] duration-150 hover:text-white focus-visible:opacity-100 group-hover/rail:translate-x-1 group-hover/rail:opacity-100"
+              className="grid size-8 place-items-center rounded-md text-dim transition-colors hover:bg-line hover:text-white"
               aria-label="Mostrar módulos" title="Mostrar módulos" data-testid="explorer-open-button"
             >
               <PanelLeftOpen className="size-4" />

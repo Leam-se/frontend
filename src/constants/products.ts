@@ -66,7 +66,7 @@ export const PRODUCTS: Record<ProductId, ProductDef> = {
   rh: {
     id: "rh", name: "RH", icon: IdCard, color: "#F87171", ready: true,
     tabs: [
-      { slug: "curriculos", label: "Currículos" }, { slug: "vagas", label: "Recrutamento / ATS" },
+      { slug: "curriculos", label: "Meu currículo" }, { slug: "vagas", label: "Recrutamento / ATS" },
       { slug: "colaboradores", label: "Colaboradores" }, { slug: "ponto", label: "Ponto e Jornada" },
       { slug: "ferias", label: "Férias e Afastamentos" }, { slug: "folha", label: "Folha de Pagamento" },
       { slug: "avaliacao", label: "Avaliação e PDI" }, { slug: "assinatura", label: "Assinatura" },

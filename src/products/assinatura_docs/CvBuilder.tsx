@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mail, MapPin, Phone, Globe, Plus, Trash2, Upload, X, Cake, Flag } from "lucide-react";
+import { Mail, MapPin, Phone, Globe, Plus, Trash2, Upload, X, Cake, Flag, Eye, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Panel, fieldCls } from "@/components/common/ui";
 import { uid } from "@/hooks/useLocalStore";
@@ -12,12 +12,21 @@ const EU_BLUE = "#0E4194";
 export function CvBuilder({ cv, set, title, actions }: { cv: CvData; set: (patch: Partial<CvData>) => void; title: string; actions?: React.ReactNode }) {
   const [skill, setSkill] = useState("");
   const [digital, setDigital] = useState("");
+  const [view, setView] = useState<"edit" | "preview">("edit");
 
   return (
     <>
       <PageHeader title={title} subtitle="Modelo inspirado no Europass. Preencha à esquerda e exporte em PDF." actions={actions} />
-      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="space-y-4">
+      <div className="mb-4 grid grid-cols-2 gap-2 xl:hidden" role="group" aria-label="Visualização do currículo">
+        <Button variant={view === "edit" ? "default" : "outline"} onClick={() => setView("edit")} aria-pressed={view === "edit"} data-testid="cv-show-editor">
+          <Pencil className="size-4" /> Preencher
+        </Button>
+        <Button variant={view === "preview" ? "default" : "outline"} onClick={() => setView("preview")} aria-pressed={view === "preview"} data-testid="cv-show-preview">
+          <Eye className="size-4" /> Prévia
+        </Button>
+      </div>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <div className={cn("space-y-4", view === "preview" && "hidden xl:block")}>
           <Panel>
             <h2 className="mb-3 font-heading font-semibold text-white">Dados pessoais</h2>
             <div className="flex flex-col gap-4 sm:flex-row">
@@ -122,7 +131,7 @@ export function CvBuilder({ cv, set, title, actions }: { cv: CvData; set: (patch
           </Panel>
         </div>
 
-        <div className="2xl:sticky 2xl:top-4 2xl:self-start">
+        <div className={cn("xl:sticky xl:top-4 xl:self-start", view === "edit" && "hidden xl:block")}>
           <CvPreview cv={cv} />
         </div>
       </div>

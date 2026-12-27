@@ -93,11 +93,32 @@ export function CvLibrary({ usage }: { usage?: { plan: string | null; cvs_used: 
       />
     );
 
+  if (cvs.isPending)
+    return (
+      <>
+        <PageHeader title="Meu currículo" subtitle="Carregando seus currículos salvos..." />
+        <Panel><p className="text-sm text-dim">Aguarde enquanto buscamos seus dados.</p></Panel>
+      </>
+    );
+
+  if (cvs.isError)
+    return (
+      <>
+        <PageHeader title="Meu currículo" subtitle="Não foi possível carregar seus currículos." />
+        <Panel>
+          <p className="text-sm text-dim">Seus dados não foram alterados. Tente carregar novamente.</p>
+          <Button className="mt-3" variant="outline" onClick={() => cvs.refetch()} disabled={cvs.isFetching} data-testid="cv-retry">
+            {cvs.isFetching ? "Carregando..." : "Tentar novamente"}
+          </Button>
+        </Panel>
+      </>
+    );
+
   const list = cvs.data ?? [];
   return (
     <>
       <PageHeader
-        title="Meus Currículos"
+        title="Meu currículo"
         subtitle="Seus currículos ficam salvos na sua conta. Editar não consome uma nova criação."
         actions={<Button onClick={() => create.mutate({ label: `Currículo ${list.length + 1}`, data: EMPTY })} disabled={create.isPending} data-testid="cv-new"><Plus className="size-4" /> Novo currículo</Button>}
       />
