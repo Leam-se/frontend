@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuthMe } from "@/shared/auth";
+import { AUTH_KEY, useAuthMe } from "@/shared/auth";
 import { toast } from "sonner";
-import { Ban, CheckCircle2, ChevronDown, CreditCard, LayoutDashboard, LogOut, Plus, ShieldCheck, Users } from "lucide-react";
+import { Ban, CheckCircle2, ChevronDown, CreditCard, LayoutDashboard, LogOut, Mail, Maximize2, Minimize2, Plus, ShieldCheck, UserCog, UserRound, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Panel, StatCard, fieldCls } from "@/components/common/ui";
-import { apiGet, apiPost, apiPut } from "@/lib/api";
+import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
 import { endSession } from "@/lib/session";
 import { errorMessage } from "@/shared/SubscriptionContext";
 import { BRAND, PRODUCTS, type ProductId } from "@/constants/products";
@@ -19,7 +19,14 @@ interface ProviderStatus { api_key: boolean; webhook: boolean; webhook_url: stri
 interface GoogleOAuthStatus { configured: boolean; client_id: string; source: "database" | "environment" | null; redirect_uri: string }
 interface BillingSummary { paid: number; pending: number; failed: number; canceled_subscriptions: number; revenue: { currency: string; amount_cents: number; transactions: number }[] }
 interface BillingTransaction { session_id: string; user_email: string; user_name: string; product: string; plan_id: string; interval: string; status: string; amount_cents: number; currency: string; created_at: string; updated_at: string }
-type AdminSection = "overview" | "users" | "billing";
+interface AdminAccess { is_admin: boolean; is_owner: boolean; role: "owner" | "full" | "limited" | null; permissions: string[] }
+interface AdminProfile { user_id: string; name: string; email: string; picture: string; email_verified: boolean; company_name: string; role: string; permissions: string[]; is_owner: boolean; created_at: string | null }
+interface AdminEntry { user_id: string; email: string; name: string; role: "full" | "limited"; permissions: string[]; created_at: string }
+interface AdminInvitation { id: string; email: string; role: "full" | "limited"; permissions: string[]; created_at: string; expires_at: string }
+interface AdminsData { admins: AdminEntry[]; invitations: AdminInvitation[]; permission_labels: Record<string, string> }
+interface PlatformSmtpStatus { configured: boolean; password_configured: boolean; host?: string; port?: number; tls?: boolean; ssl?: boolean; username?: string; sender?: string; domain?: string }
+interface PlatformSmtpForm { host: string; port: number; tls: boolean; ssl: boolean; username: string; password: string; sender: string; domain: string }
+type AdminSection = "overview" | "users" | "billing" | "admins" | "profile";
 
 export default function AdminPage() {
   return (
@@ -30,27 +37,44 @@ export default function AdminPage() {
 }
 
 function AdminGate() {
-  const check = useQuery({ queryKey: ["admin-check"], queryFn: () => apiGet<{ is_admin: boolean }>("/admin/check") });
+  const check = useQuery({ queryKey: ["admin-check"], queryFn: () => apiGet<AdminAccess>("/admin/check") });
   if (!check.data) return <div className="grid min-h-dvh place-items-center bg-page"><img src={BRAND.logo} alt="Carregando" className="size-12 animate-pulse" /></div>;
   if (!check.data.is_admin) return <Navigate to="/app" replace />;
-  return <Admin />;
+  return <Admin access={check.data} />;
 }
 
-function Admin() {
+function Admin({ access }: { access: AdminAccess }) {
   const qc = useQueryClient();
-  const [section, setSection] = useState<AdminSection>("overview");
+  const [section, setSection] = useState<AdminSection>(() =>
+    access.is_owner || access.role === "full" || access.permissions.includes("overview")
+      ? "overview"
+      : access.permissions.includes("users") ? "users"
+        : access.permissions.includes("billing") ? "billing" : "profile",
+  );
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [grantFor, setGrantFor] = useState<AdminUser | null>(null);
   const [creating, setCreating] = useState(false);
-  const ov = useQuery({ queryKey: ["admin-overview"], queryFn: () => apiGet<Overview>("/admin/overview") }).data;
-  const users = useQuery({ queryKey: ["admin-users", q, status], queryFn: () => apiGet<AdminUser[]>(`/admin/users?q=${encodeURIComponent(q)}&status=${status}`) });
-  const prov = useQuery({ queryKey: ["admin-provider"], queryFn: () => apiGet<ProviderStatus>("/admin/email-provider") });
+  const can = (permission: string) => access.is_owner || access.role === "full" || access.permissions.includes(permission);
+  const ov = useQuery({ queryKey: ["admin-overview"], queryFn: () => apiGet<Overview>("/admin/overview"), enabled: can("overview") }).data;
+  const users = useQuery({ queryKey: ["admin-users", q, status], queryFn: () => apiGet<AdminUser[]>(`/admin/users?q=${encodeURIComponent(q)}&status=${status}`), enabled: can("users") });
+  const prov = useQuery({ queryKey: ["admin-provider"], queryFn: () => apiGet<ProviderStatus>("/admin/email-provider"), enabled: can("platform_settings") });
   const inv = () => { qc.invalidateQueries({ queryKey: ["admin-users"] }); qc.invalidateQueries({ queryKey: ["admin-overview"] }); };
   const onErr = (e: unknown) => toast.error(errorMessage(e));
   const setActive = useMutation({ mutationFn: (v: { id: string; active: boolean }) => apiPost(`/admin/users/${v.id}/status`, { active: v.active }), onSuccess: (_, v) => { inv(); toast.success(v.active ? "Conta reativada" : "Conta suspensa"); }, onError: onErr });
   const revoke = useMutation({ mutationFn: (v: { id: string; product: string }) => apiPost(`/admin/users/${v.id}/revoke`, { product: v.product }), onSuccess: () => { inv(); toast.success("Plano removido"); }, onError: onErr });
   const hook = useMutation({ mutationFn: () => apiPost<{ url: string }>("/admin/email-provider/webhook"), onSuccess: (r) => { qc.invalidateQueries({ queryKey: ["admin-provider"] }); toast.success(`Webhook registrado: ${r.url}`); }, onError: onErr });
+  const navItems: { id: AdminSection; label: string; Icon: typeof LayoutDashboard }[] = [
+    ...(can("overview") ? [{ id: "overview" as const, label: "Visão geral", Icon: LayoutDashboard }] : []),
+    ...(can("users") ? [{ id: "users" as const, label: "Usuários", Icon: Users }] : []),
+    ...(can("billing") ? [{ id: "billing" as const, label: "Faturamento", Icon: CreditCard }] : []),
+    ...(access.is_owner ? [{ id: "admins" as const, label: "Administradores", Icon: UserCog }] : []),
+    { id: "profile", label: "Meu perfil", Icon: UserRound },
+  ];
+  const titles: Record<AdminSection, string> = {
+    overview: "Visão geral", users: "Usuários e empresas", billing: "Faturamento",
+    admins: "Administradores", profile: "Meu perfil",
+  };
 
   return (
     <div className="min-h-dvh bg-page text-[#CCCCCC] lg:flex" data-testid="admin-page">
@@ -60,11 +84,7 @@ function Admin() {
           <div><p className="font-heading font-semibold text-white">xesma</p><p className="text-xs text-dim">Administração</p></div>
         </div>
         <nav className="flex gap-2 overflow-x-auto lg:flex-col" aria-label="Menu de administração">
-          {([
-            ["overview", "Visão geral", LayoutDashboard],
-            ["users", "Usuários", Users],
-            ["billing", "Faturamento", CreditCard],
-          ] as const).map(([id, label, Icon]) => (
+          {navItems.map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
@@ -80,16 +100,19 @@ function Admin() {
           ))}
         </nav>
         <div className="mt-5 flex items-center justify-between border-t border-line pt-4 lg:mt-auto">
-          <p className="text-xs text-dim">Painel do proprietário</p>
+          <p className="text-xs text-dim">{access.is_owner ? "Dono da plataforma" : access.role === "full" ? "Administrador · total" : "Administrador · limitado"}</p>
           <Button variant="outline" size="sm" onClick={() => endSession("/")} data-testid="admin-logout"><LogOut className="size-4" /> Sair</Button>
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-8">
         <header className="mb-6">
-          <h1 className="font-heading text-2xl font-semibold text-white">
-            {section === "overview" ? "Visão geral" : section === "users" ? "Usuários e empresas" : "Faturamento"}
-          </h1>
-          <p className="mt-1 text-sm text-dim">Administração da plataforma Xesma</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="font-heading text-2xl font-semibold text-white">{titles[section]}</h1>
+              <p className="mt-1 text-sm text-dim">Administração da plataforma Xesma</p>
+            </div>
+            <FullscreenButton />
+          </div>
         </header>
 
         {section === "overview" && (
@@ -104,17 +127,22 @@ function Admin() {
               {ov && Object.entries(ov.by_product).map(([p, n]) => <span key={p} className="rounded bg-line px-2 py-1 text-white">{PRODUCTS[p as ProductId]?.name}: {n} ativos</span>)}
               {ov && <span className="rounded bg-line px-2 py-1 text-white">Email API: {ov.email_domains} domínios · {ov.emails_month} e-mails no mês</span>}
             </div>
-            <GoogleOAuthPanel />
-            <Panel className="mb-6">
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <ShieldCheck className="size-4 text-cyan" /> Provedor de e-mail: chave {prov.data?.api_key ? "configurada" : "ausente"} · webhook de entregas {prov.data?.webhook ? `ativo (${prov.data.webhook_url ?? "env"})` : "não configurado"}
-                <Button size="sm" variant="outline" className="ml-auto" onClick={() => hook.mutate()} disabled={hook.isPending} data-testid="admin-setup-webhook">Registrar webhook de entregas</Button>
-              </div>
-            </Panel>
+            {can("platform_settings") && (
+              <>
+                <GoogleOAuthPanel />
+                <Panel className="mb-6">
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <ShieldCheck className="size-4 text-cyan" /> Provedor de e-mail: chave {prov.data?.api_key ? "configurada" : "ausente"} · webhook de entregas {prov.data?.webhook ? `ativo (${prov.data.webhook_url ?? "env"})` : "não configurado"}
+                    <Button size="sm" variant="outline" className="ml-auto" onClick={() => hook.mutate()} disabled={hook.isPending} data-testid="admin-setup-webhook">Registrar webhook de entregas</Button>
+                  </div>
+                </Panel>
+              </>
+            )}
+            {access.is_owner && <PlatformSmtpPanel />}
           </>
         )}
 
-        {section === "users" && (
+        {section === "users" && can("users") && (
           <Panel>
             <div className="mb-3 flex flex-wrap gap-2">
               <input className={`${fieldCls} max-w-xs`} placeholder="Buscar nome, empresa ou e-mail" value={q} onChange={(e) => setQ(e.target.value)} data-testid="admin-search" />
@@ -152,11 +180,373 @@ function Admin() {
           </Panel>
         )}
 
-        {section === "billing" && <BillingPanel />}
+        {section === "billing" && can("billing") && <BillingPanel />}
+        {section === "admins" && access.is_owner && <AdminAccessPanel />}
+        {section === "profile" && <AdminProfilePanel />}
         {grantFor && <GrantDialog user={grantFor} onClose={() => setGrantFor(null)} onDone={inv} />}
         {creating && <CreateDialog onClose={() => setCreating(false)} onDone={inv} />}
       </main>
     </div>
+  );
+}
+
+function FullscreenButton() {
+  const [fullScreen, setFullScreen] = useState(false);
+  useEffect(() => {
+    const sync = () => setFullScreen(document.fullscreenElement !== null);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const toggle = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      toast.error("O navegador não permitiu alterar o modo de tela cheia.");
+    }
+  };
+  return (
+    <Button type="button" variant="outline" onClick={toggle} aria-pressed={fullScreen} data-testid="admin-fullscreen">
+      {fullScreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+      {fullScreen ? "Sair da tela cheia" : "Expandir tela"}
+    </Button>
+  );
+}
+
+function AdminProfilePanel() {
+  const { user } = useAuthMe();
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const profile = useQuery({
+    queryKey: ["admin-profile"],
+    queryFn: () => apiGet<AdminProfile>("/admin/me"),
+  });
+  useEffect(() => {
+    if (profile.data) setName(profile.data.name);
+  }, [profile.data]);
+  const save = useMutation({
+    mutationFn: () => apiPut("/admin/me", { name: name.trim() }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-profile"] });
+      qc.invalidateQueries({ queryKey: AUTH_KEY });
+      toast.success("Perfil atualizado");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const access = profile.data;
+  const names: Record<string, string> = {
+    overview: "Visão geral",
+    users: "Gerenciar usuários",
+    billing: "Faturamento",
+    platform_settings: "Configurações da plataforma",
+  };
+  const roleName = access?.role === "owner" ? "Dono da plataforma"
+    : access?.role === "full" ? "Administrador — acesso total"
+      : "Administrador — acesso limitado";
+  return (
+    <Panel data-testid="admin-profile">
+      {profile.isError && <p className="mb-4 text-sm text-red-400">Não foi possível carregar os dados do perfil.</p>}
+      <div className="flex flex-wrap items-center gap-4">
+        {user?.picture
+          ? <img src={user.picture} alt="" className="size-16 rounded-full border border-line object-cover" />
+          : <div className="grid size-16 place-items-center rounded-full border border-cyan/30 bg-cyan/10 text-xl font-semibold text-cyan">{(access?.name || user?.name || "?").slice(0, 1).toUpperCase()}</div>}
+        <div className="min-w-0 flex-1">
+          <h2 className="font-heading text-xl font-semibold text-white">{access?.name || user?.name || "Administrador"}</h2>
+          <p className="break-all text-sm text-dim">{access?.email || user?.email}</p>
+          <span className="mt-2 inline-flex rounded-full border border-cyan/30 bg-cyan/10 px-2.5 py-1 text-xs text-cyan">{roleName}</span>
+        </div>
+      </div>
+      <form className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">Nome do perfil
+          <input className={fieldCls} value={name} minLength={2} maxLength={120} onChange={(event) => setName(event.target.value)} required data-testid="admin-profile-name" />
+        </label>
+        <div><p className="text-xs uppercase text-dim">E-mail verificado</p><p className="mt-1 text-sm text-white">{access?.email_verified ? "Sim" : "Não"}</p></div>
+        <div><p className="text-xs uppercase text-dim">Empresa</p><p className="mt-1 text-sm text-white">{access?.company_name || "Conta da plataforma"}</p></div>
+        {access?.role !== "owner" && (
+          <div className="sm:col-span-2">
+            <p className="text-xs uppercase text-dim">Permissões do painel</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(access?.permissions ?? []).map((permission) => (
+                <span key={permission} className="rounded bg-line px-2 py-1 text-xs text-white">{names[permission] ?? permission}</span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+          <Button type="submit" disabled={save.isPending || name.trim().length < 2}>{save.isPending ? "Salvando..." : "Salvar perfil"}</Button>
+          <Button type="button" variant="outline" render={<Link to="/esqueci-senha" />}>Redefinir senha</Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+const ACCESS_PERMISSIONS = ["overview", "users", "billing", "platform_settings"] as const;
+
+function PermissionPicker({
+  selected,
+  onChange,
+  labels,
+}: {
+  selected: string[];
+  onChange: (selected: string[]) => void;
+  labels?: Record<string, string>;
+}) {
+  const toggle = (permission: string, checked: boolean) => {
+    onChange(checked
+      ? [...new Set([...selected, permission])]
+      : selected.filter((item) => item !== permission));
+  };
+  return (
+    <fieldset className="grid gap-2 sm:grid-cols-2">
+      <legend className="mb-2 text-sm text-white">Áreas permitidas</legend>
+      {ACCESS_PERMISSIONS.map((permission) => (
+        <label key={permission} className="flex items-center gap-2 rounded-md border border-line px-3 py-2 text-sm text-[#CCCCCC]">
+          <input
+            type="checkbox"
+            checked={selected.includes(permission)}
+            onChange={(event) => toggle(permission, event.target.checked)}
+            data-testid={`admin-permission-${permission}`}
+          />
+          {labels?.[permission] ?? ({
+            overview: "Visão geral",
+            users: "Gerenciar usuários",
+            billing: "Faturamento",
+            platform_settings: "Configurações da plataforma",
+          }[permission])}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function AdminAccessPanel() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["admin-accounts"], queryFn: () => apiGet<AdminsData>("/admin/admins") });
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<"full" | "limited">("limited");
+  const [permissions, setPermissions] = useState<string[]>(["overview", "users"]);
+  const [editing, setEditing] = useState<AdminEntry | null>(null);
+  const err = (error: unknown) => toast.error(errorMessage(error));
+  const refresh = () => qc.invalidateQueries({ queryKey: ["admin-accounts"] });
+  const invite = useMutation({
+    mutationFn: () => apiPost("/admin/admins/invitations", {
+      email: email.trim(),
+      role,
+      permissions: role === "full" ? [...ACCESS_PERMISSIONS] : permissions,
+    }),
+    onSuccess: () => {
+      setEmail("");
+      toast.success("Convite enviado por e-mail");
+      refresh();
+    },
+    onError: err,
+  });
+  const revoke = useMutation({
+    mutationFn: (uid: string) => apiDelete(`/admin/admins/${uid}`),
+    onSuccess: () => { toast.success("Acesso de administrador removido"); refresh(); },
+    onError: err,
+  });
+  const revokeInvite = useMutation({
+    mutationFn: (id: string) => apiDelete(`/admin/admins/invitations/${id}`),
+    onSuccess: () => { toast.success("Convite cancelado"); refresh(); },
+    onError: err,
+  });
+  return (
+    <div className="space-y-5" data-testid="admin-access-management">
+      <Panel>
+        <h2 className="font-heading text-lg font-semibold text-white">Convidar administrador</h2>
+        <p className="mt-1 text-sm text-dim">Somente o dono pode conceder, alterar ou remover acesso administrativo. A pessoa convidada precisa confirmar o mesmo e-mail e aceitar o link em até 7 dias.</p>
+        <form
+          className="mt-4 grid gap-4"
+          onSubmit={(event) => { event.preventDefault(); invite.mutate(); }}
+          data-testid="admin-invite-form"
+        >
+          <label className="grid gap-1.5 text-sm text-[#CCCCCC]">
+            E-mail do convite
+            <input className={fieldCls} type="email" required maxLength={320} value={email} onChange={(event) => setEmail(event.target.value)} data-testid="admin-invite-email" />
+          </label>
+          <label className="grid gap-1.5 text-sm text-[#CCCCCC]">
+            Nível de acesso
+            <select className={fieldCls} value={role} onChange={(event) => setRole(event.target.value as "full" | "limited")} data-testid="admin-invite-role">
+              <option value="full">Acesso total</option>
+              <option value="limited">Acesso limitado</option>
+            </select>
+          </label>
+          {role === "limited" && <PermissionPicker selected={permissions} onChange={setPermissions} />}
+          {role === "full" && <p className="text-xs text-dim">Acesso a todas as áreas do painel. Convites e SMTP central continuam exclusivos do dono.</p>}
+          <div><Button type="submit" disabled={invite.isPending || (role === "limited" && !permissions.length)}><Mail className="size-4" />{invite.isPending ? "Enviando..." : "Enviar convite"}</Button></div>
+        </form>
+      </Panel>
+
+      {list.isError && <Panel><p className="text-sm text-red-400">Não foi possível carregar a lista de administradores.</p></Panel>}
+      <Panel>
+        <h2 className="mb-4 font-heading text-lg font-semibold text-white">Administradores ativos</h2>
+        {list.isLoading ? <p className="text-sm text-dim">Carregando...</p> : (
+          <div className="divide-y divide-line">
+            {list.data?.admins.map((admin) => (
+              <div key={admin.user_id} className="flex flex-wrap items-center gap-3 py-3" data-testid={`admin-access-${admin.user_id}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-white">{admin.name || admin.email}</p>
+                  {admin.name && <p className="break-all text-xs text-dim">{admin.email}</p>}
+                  <p className="mt-1 text-xs text-cyan">{admin.role === "full" ? "Acesso total às áreas do painel" : `Limitado: ${admin.permissions.map((p) => list.data?.permission_labels[p] ?? p).join(", ")}`}</p>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => setEditing(admin)} data-testid={`admin-access-edit-${admin.user_id}`}>Editar acesso</Button>
+                <Button size="sm" variant="outline" onClick={() => confirm(`Remover o acesso administrativo de ${admin.email}?`) && revoke.mutate(admin.user_id)} disabled={revoke.isPending} data-testid={`admin-access-revoke-${admin.user_id}`}>Remover</Button>
+              </div>
+            ))}
+            {!list.data?.admins.length && <p className="py-5 text-sm text-dim">Nenhum outro administrador ativo.</p>}
+          </div>
+        )}
+      </Panel>
+
+      {list.data?.invitations.length ? (
+        <Panel>
+          <h2 className="mb-4 font-heading text-lg font-semibold text-white">Convites pendentes</h2>
+          <div className="divide-y divide-line">
+            {list.data.invitations.map((invitation) => (
+              <div key={invitation.id} className="flex flex-wrap items-center gap-3 py-3" data-testid={`admin-invitation-${invitation.id}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="break-all text-sm text-white">{invitation.email}</p>
+                  <p className="text-xs text-dim">{invitation.role === "full" ? "Acesso total" : `Limitado: ${invitation.permissions.map((p) => list.data?.permission_labels[p] ?? p).join(", ")}`} · expira {new Date(invitation.expires_at).toLocaleDateString("pt-BR")}</p>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => revokeInvite.mutate(invitation.id)} disabled={revokeInvite.isPending}>Cancelar convite</Button>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
+
+      {editing && <AdminAccessEditor admin={editing} labels={list.data?.permission_labels ?? {}} onClose={() => setEditing(null)} onSaved={refresh} />}
+    </div>
+  );
+}
+
+function AdminAccessEditor({
+  admin,
+  labels,
+  onClose,
+  onSaved,
+}: {
+  admin: AdminEntry;
+  labels: Record<string, string>;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [role, setRole] = useState<"full" | "limited">(admin.role);
+  const [permissions, setPermissions] = useState(admin.permissions);
+  const save = useMutation({
+    mutationFn: () => apiPut(`/admin/admins/${admin.user_id}`, {
+      role,
+      permissions: role === "full" ? [...ACCESS_PERMISSIONS] : permissions,
+    }),
+    onSuccess: () => { toast.success("Acesso atualizado"); onSaved(); onClose(); },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent data-testid="admin-access-editor">
+        <DialogHeader><DialogTitle>Editar acesso administrativo</DialogTitle></DialogHeader>
+        <p className="break-all text-sm text-dim">{admin.email}</p>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">
+          Nível de acesso
+          <select className={fieldCls} value={role} onChange={(event) => setRole(event.target.value as "full" | "limited")}>
+            <option value="full">Acesso total</option>
+            <option value="limited">Acesso limitado</option>
+          </select>
+        </label>
+        {role === "limited" && <PermissionPicker selected={permissions} onChange={setPermissions} labels={labels} />}
+        {role === "full" && <p className="text-xs text-dim">A gestão de administradores e o SMTP central continuam exclusivos do dono.</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button type="button" onClick={() => save.mutate()} disabled={save.isPending || (role === "limited" && !permissions.length)}>Salvar acesso</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PlatformSmtpPanel() {
+  const qc = useQueryClient();
+  const [form, setForm] = useState<PlatformSmtpForm>({
+    host: "", port: 587, tls: true, ssl: false, username: "", password: "", sender: "", domain: "",
+  });
+  const config = useQuery({
+    queryKey: ["admin-platform-smtp"],
+    queryFn: () => apiGet<PlatformSmtpStatus>("/admin/platform-smtp"),
+  });
+  useEffect(() => {
+    if (config.data) {
+      setForm((previous) => ({
+        ...previous,
+        host: config.data.host ?? "",
+        port: config.data.port ?? 587,
+        tls: config.data.tls ?? true,
+        ssl: config.data.ssl ?? false,
+        username: config.data.username ?? "",
+        sender: config.data.sender ?? "",
+        domain: config.data.domain ?? "",
+        password: "",
+      }));
+    }
+  }, [config.data]);
+  const saved = useMutation({
+    mutationFn: () => apiPut<PlatformSmtpStatus>("/admin/platform-smtp", form),
+    onSuccess: () => {
+      setForm((previous) => ({ ...previous, password: "" }));
+      qc.invalidateQueries({ queryKey: ["admin-platform-smtp"] });
+      toast.success("SMTP central salvo");
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const test = useMutation({
+    mutationFn: () => apiPost<{ message: string }>("/admin/platform-smtp/test", {}),
+    onSuccess: (result) => toast.success(result.message),
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const remove = useMutation({
+    mutationFn: () => apiDelete("/admin/platform-smtp"),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-platform-smtp"] }); toast.success("SMTP central removido; os e-mails da Xesma voltarão ao provedor padrão."); },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  return (
+    <Panel className="mb-6" data-testid="admin-platform-smtp">
+      <div className="mb-4">
+        <h2 className="font-heading text-base font-semibold text-white">SMTP central da Xesma</h2>
+        <p className="mt-1 text-sm text-dim">Usado apenas nos e-mails da plataforma, como verificação, recuperação de senha e convites. O Email API dos clientes continua usando a Resend e o SMTP Próprio de cada conta permanece separado.</p>
+        {config.isError && <p className="mt-2 text-sm text-red-400">Não foi possível carregar a configuração SMTP.</p>}
+        <p className="mt-2 text-xs text-dim">{config.data?.configured ? "Servidor central configurado" : "Sem SMTP central; e-mails da plataforma continuam usando o provedor padrão."}</p>
+      </div>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); saved.mutate(); }}>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">Host SMTP
+          <input className={fieldCls} required value={form.host} onChange={(event) => setForm({ ...form, host: event.target.value })} />
+        </label>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">Porta
+          <input className={fieldCls} type="number" min={1} max={65535} required value={form.port} onChange={(event) => setForm({ ...form, port: Number(event.target.value) })} />
+        </label>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">Usuário SMTP
+          <input className={fieldCls} value={form.username} onChange={(event) => setForm({ ...form, username: event.target.value })} autoComplete="username" />
+        </label>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">Senha SMTP
+          <input className={fieldCls} type="password" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} placeholder={config.data?.password_configured ? "Já configurada — deixe vazio para manter" : "Senha SMTP"} autoComplete="new-password" />
+        </label>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">Remetente
+          <input className={fieldCls} type="email" required value={form.sender} onChange={(event) => setForm({ ...form, sender: event.target.value })} placeholder="noreply@seudominio.com" />
+        </label>
+        <label className="grid gap-1.5 text-sm text-[#CCCCCC]">Domínio
+          <input className={fieldCls} value={form.domain} onChange={(event) => setForm({ ...form, domain: event.target.value })} />
+        </label>
+        <div className="flex flex-wrap gap-4 text-sm text-dim sm:col-span-2">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.tls} onChange={(event) => setForm({ ...form, tls: event.target.checked, ssl: event.target.checked ? false : form.ssl })} /> TLS/STARTTLS</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.ssl} onChange={(event) => setForm({ ...form, ssl: event.target.checked, tls: event.target.checked ? false : form.tls })} /> SSL direto</label>
+        </div>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <Button type="submit" disabled={saved.isPending || config.isLoading}>{saved.isPending ? "Salvando..." : "Salvar SMTP central"}</Button>
+          <Button type="button" variant="outline" onClick={() => test.mutate()} disabled={!config.data?.configured || test.isPending}>{test.isPending ? "Enviando..." : "Enviar e-mail de teste"}</Button>
+          {config.data?.configured && <Button type="button" variant="outline" onClick={() => confirm("Remover o SMTP central? Os e-mails da plataforma voltarão ao provedor padrão.") && remove.mutate()} disabled={remove.isPending}>Remover configuração</Button>}
+        </div>
+      </form>
+    </Panel>
   );
 }
 
@@ -425,4 +815,46 @@ function AdminAuth() {
   const { loading, signedIn } = useAuthMe();
   if (loading) return null;
   return signedIn ? <AdminGate /> : <Navigate to="/login" replace />;
+}
+
+export function AdminInviteAcceptPage() {
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+  const { loading, user } = useAuthMe();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const accept = useMutation({
+    mutationFn: () => apiPost("/admin/admins/invitations/accept", { token }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin-check"] });
+      toast.success("Convite aceito. Seu acesso de administrador está ativo.");
+      navigate("/admin", { replace: true });
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  if (loading) return <div className="grid min-h-dvh place-items-center bg-page"><img src={BRAND.logo} alt="Carregando" className="size-12 animate-pulse" /></div>;
+  return (
+    <div className="grid min-h-dvh place-items-center bg-page px-4 py-8 text-[#CCCCCC]">
+      <Panel className="w-full max-w-lg" data-testid="admin-invite-accept">
+        <img src={BRAND.logo} alt="xesma" className="mb-5 size-10" />
+        <h1 className="font-heading text-xl font-semibold text-white">Convite de administrador</h1>
+        {!token ? <p className="mt-3 text-sm text-red-400">O link do convite está incompleto.</p> : user ? (
+          <>
+            <p className="mt-3 text-sm text-dim">Você está conectado como <strong className="text-white">{user.email}</strong>. O convite só pode ser aceito pela conta com o mesmo e-mail.</p>
+            <Button className="mt-5" onClick={() => accept.mutate()} disabled={accept.isPending} data-testid="admin-invite-accept-button">
+              {accept.isPending ? "Validando..." : "Aceitar convite"}
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="mt-3 text-sm text-dim">Entre ou crie uma conta usando o e-mail que recebeu o convite. Depois, abra este link novamente para aceitar.</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button render={<Link to="/login" />}>Entrar</Button>
+              <Button variant="outline" render={<Link to="/sign-up" />}>Criar conta</Button>
+            </div>
+          </>
+        )}
+      </Panel>
+    </div>
+  );
 }

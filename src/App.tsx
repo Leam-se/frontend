@@ -12,7 +12,7 @@ import Terms from "@/pages/legal/Terms";
 import Cookies from "@/pages/legal/Cookies";
 import Refund from "@/pages/legal/Refund";
 import { CookieBanner } from "@/components/site/CookieBanner";
-import AdminPage from "@/pages/admin/AdminPage";
+import AdminPage, { AdminInviteAcceptPage } from "@/pages/admin/AdminPage";
 import SignPage from "@/pages/SignPage";
 import VerifyPage from "@/pages/VerifyPage";
 import PublicBio from "@/pages/PublicBio";
@@ -63,6 +63,7 @@ export default function App() {
           <Route path="/app/:productId/:tab" element={<ProductRouter />} />
         </Route>
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="/admin/accept" element={<AdminInviteAcceptPage />} />
         <Route path="/p/:slug" element={<PublicBio />} />
         <Route path="/assinar/:token" element={<SignPage />} />
         <Route path="/verificar" element={<VerifyPage />} />
