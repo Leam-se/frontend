@@ -388,8 +388,11 @@ function AppearanceEditor({ ops, pro }: { ops: Ops; pro: boolean }) {
       <ProGate unlocked={pro} product="link_bio" label="Domínio personalizado">
         <Panel>
           <h2 className="mb-1 font-heading font-semibold text-white">Domínio personalizado</h2>
-          <p className="mb-3 text-sm text-dim">Aponte um registro CNAME do seu domínio para <span className="font-mono text-cyan">bio.xesma.com</span>.</p>
+          <p className="mb-3 text-sm text-dim">Use um subdomínio, por exemplo <span className="font-mono text-cyan">links.suamarca.com</span>. No painel DNS do seu domínio, crie um registro CNAME apontando esse subdomínio para <span className="font-mono text-cyan">bio.xesma.com</span>.</p>
           <input className={fieldCls} placeholder="links.suamarca.com" value={page.domain} onChange={(e) => update({ domain: e.target.value.toLowerCase().trim() })} data-testid="bio-domain-input" />
+          <p className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">
+            O domínio ainda não é verificado nem conectado automaticamente: a hospedagem da Xesma precisa habilitar o roteamento e o certificado HTTPS. Salvar aqui, sozinho, não publica a página nesse domínio.
+          </p>
         </Panel>
       </ProGate>
     </>

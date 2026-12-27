@@ -27,6 +27,19 @@ export function errorMessage(e: unknown, fallback = "Algo deu errado") {
   if (e instanceof ApiError) {
     const d = (e.body as { detail?: unknown } | null)?.detail;
     if (typeof d === "string") return d;
+    if (Array.isArray(d)) {
+      const messages = d.flatMap((item) => {
+        if (typeof item !== "object" || item === null) return [];
+        const issue = item as { loc?: unknown; msg?: unknown };
+        if (typeof issue.msg !== "string") return [];
+        const path = Array.isArray(issue.loc)
+          ? issue.loc.filter((part) => part !== "body").join(".")
+          : "";
+        return [path ? `${path}: ${issue.msg}` : issue.msg];
+      });
+      if (messages.length) return messages.join("; ");
+    }
+    return `${fallback} (HTTP ${e.status})`;
   }
   return fallback;
 }
