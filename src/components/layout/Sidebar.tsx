@@ -92,7 +92,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <span className="rounded bg-emerald/15 px-1 text-[9px] text-emerald">ATIVO</span>
       </div>
       <div className="space-y-px px-2 pb-2">
-        {([["/app/painel", "Painel", LayoutDashboard, "#0097B2", "sidebar-home-link"], ["/app/suporte", "Suporte", LifeBuoy, "#F472B6", "sidebar-support-link"]] as const).map(([to, label, Icon, color, tid]) => (
+        {([["/app/painel", "Painel", LayoutDashboard, "#0097B2", "sidebar-home-link"]/*,["/app/suporte", "Suporte", LifeBuoy, "#F472B6", "sidebar-support-link"]*/] as const).map(([to, label, Icon, color, tid]) => (
           <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => cn("flex items-center gap-2 rounded px-3 py-1 text-[13px] transition-colors", isActive ? "bg-line-2/60 text-white" : "text-[#CCCCCC] hover:bg-line")} data-testid={tid}>
             <Icon className="size-4" style={{ color }} /> {label}
           </NavLink>

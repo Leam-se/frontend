@@ -19,7 +19,7 @@ export default function Support() {
   const [message, setMessage] = useState("");
   return (
     <div className="animate-rise">
-      <PageHeader title="Suporte" subtitle="Tire dúvidas ou abra um chamado com a equipe xesma." icon={<LifeBuoy className="mt-1 size-6 text-cyan" />} />
+      {/* <PageHeader title="Suporte" subtitle="Tire dúvidas ou abra um chamado com a equipe xesma." icon={<LifeBuoy className="mt-1 size-6 text-cyan" />} /> */}
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <Panel>
           <h2 className="mb-4 font-heading font-semibold text-white">Abrir chamado</h2>

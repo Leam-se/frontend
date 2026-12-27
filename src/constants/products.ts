@@ -54,7 +54,7 @@ export const PRODUCTS: Record<ProductId, ProductDef> = {
     ],
   },
   marketing: {
-    id: "marketing", name: "Marketing Digital", icon: Megaphone, color: "#F472B6", ready: true,
+    id: "marketing", name: "Marketing Digital", icon: Megaphone, color: "#F472B6", ready: false,
     pitch: "Conecte redes, planeje e agende postagens.",
     tabs: [
       { slug: "painel", label: "Painel" }, { slug: "redes", label: "Redes sociais" },
@@ -66,10 +66,10 @@ export const PRODUCTS: Record<ProductId, ProductDef> = {
   rh: {
     id: "rh", name: "RH", icon: IdCard, color: "#F87171", ready: true,
     tabs: [
-      { slug: "curriculos", label: "Meu currículo" }, { slug: "vagas", label: "Recrutamento / ATS" },
-      { slug: "colaboradores", label: "Colaboradores" }, { slug: "ponto", label: "Ponto e Jornada" },
-      { slug: "ferias", label: "Férias e Afastamentos" }, { slug: "folha", label: "Folha de Pagamento" },
-      { slug: "avaliacao", label: "Avaliação e PDI" }, { slug: "assinatura", label: "Assinatura" },
+      { slug: "curriculos", label: "Meu currículo" }, { slug: "assinatura", label: "Assinatura" },//{ slug: "vagas", label: "Recrutamento / ATS" },
+      //{ slug: "colaboradores", label: "Colaboradores" }, { slug: "ponto", label: "Ponto e Jornada" },
+      //{ slug: "ferias", label: "Férias e Afastamentos" }, { slug: "folha", label: "Folha de Pagamento" },
+      //{ slug: "avaliacao", label: "Avaliação e PDI" }, { slug: "assinatura", label: "Assinatura" },
     ],
     pitch: "Currículos, recrutamento, colaboradores, ponto e folha.",
   },
@@ -85,7 +85,7 @@ export const PRODUCTS: Record<ProductId, ProductDef> = {
   },
   recebimento: { id: "recebimento", name: "Recebimentos", icon: Receipt, color: "#34D399", ready: false, tabs: soonTabs, pitch: "Cobranças recorrentes, boletos e conciliação." },
   email_api: {
-    id: "email_api", name: "Email API", icon: Mail, color: "#FBBF24", ready: true, usageBased: true,
+    id: "email_api", name: "Email API", icon: Mail, color: "#FBBF24", ready: false, usageBased: false,
     pitch: "Envio transacional com domínios próprios. 1º domínio grátis, depois pague pelo uso.",
     tabs: [
       { slug: "email", label: "Email" }, { slug: "metricas", label: "Métricas" }, { slug: "inboxes", label: "Inboxes" },
@@ -96,7 +96,7 @@ export const PRODUCTS: Record<ProductId, ProductDef> = {
     ],
   },
   payments_api: {
-    id: "payments_api", name: "Xesma Pagamento", icon: CreditCard, color: "#2DD4BF", ready: true, usageBased: true,
+    id: "payments_api", name: "Xesma Pagamento", icon: CreditCard, color: "#2DD4BF", ready: false, usageBased: true,
     tabs: [
       { slug: "painel", label: "Visão geral" }, { slug: "checkout", label: "Checkout" },
       { slug: "chaves", label: "Chaves API" }, { slug: "transacoes", label: "Transações" },
@@ -106,7 +106,7 @@ export const PRODUCTS: Record<ProductId, ProductDef> = {
     pitch: "Orquestrador de pagamentos, checkout, billing e ledger.",
   },
   marketplace: {
-    id: "marketplace", name: "Marketplace", icon: Store, color: "#C084FC", ready: true, usageBased: true,
+    id: "marketplace", name: "Marketplace", icon: Store, color: "#C084FC", ready: false, usageBased: true,
     tabs: [
       { slug: "painel", label: "Visão geral" }, { slug: "lojistas", label: "Lojistas" },
       { slug: "produtos", label: "Produtos" }, { slug: "pedidos", label: "Pedidos" },
