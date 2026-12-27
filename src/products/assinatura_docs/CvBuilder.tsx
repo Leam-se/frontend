@@ -9,7 +9,7 @@ import { LEVELS, type CvData, type CvLanguage, type Level } from "./store";
 
 const EU_BLUE = "#0E4194";
 
-export function CvBuilder({ cv, set, title, actions }: { cv: CvData; set: (patch: Partial<CvData>) => void; title: string; actions?: React.ReactNode }) {
+export function CvBuilder({ cv, set, title, actions, toolbar }: { cv: CvData; set: (patch: Partial<CvData>) => void; title: string; actions?: React.ReactNode; toolbar?: React.ReactNode }) {
   const [skill, setSkill] = useState("");
   const [digital, setDigital] = useState("");
   const [view, setView] = useState<"edit" | "preview">("edit");
@@ -17,6 +17,7 @@ export function CvBuilder({ cv, set, title, actions }: { cv: CvData; set: (patch
   return (
     <>
       <PageHeader title={title} subtitle="Modelo inspirado no Europass. Preencha à esquerda e exporte em PDF." actions={actions} />
+      {toolbar && <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="cv-editor-toolbar">{toolbar}</div>}
       <div className="mb-4 grid grid-cols-2 gap-2 xl:hidden" role="group" aria-label="Visualização do currículo">
         <Button variant={view === "edit" ? "default" : "outline"} onClick={() => setView("edit")} aria-pressed={view === "edit"} data-testid="cv-show-editor">
           <Pencil className="size-4" /> Preencher
@@ -61,9 +62,9 @@ export function CvBuilder({ cv, set, title, actions }: { cv: CvData; set: (patch
                     <input className={fieldCls} placeholder="Cargo" value={x.role} onChange={(e) => up({ role: e.target.value })} data-testid={`cv-exp-role-${i}`} />
                     <input className={fieldCls} placeholder="Empresa" value={x.company} onChange={(e) => up({ company: e.target.value })} data-testid={`cv-exp-company-${i}`} />
                     <input className={fieldCls} placeholder="Cidade, país" value={x.city} onChange={(e) => up({ city: e.target.value })} />
-                    <div className="flex gap-2">
-                      <input className={fieldCls} type="month" value={x.from} onChange={(e) => up({ from: e.target.value })} aria-label="Início" />
-                      <input className={fieldCls} type="month" value={x.to} onChange={(e) => up({ to: e.target.value })} aria-label="Fim" />
+                    <div className="grid min-w-0 grid-cols-2 gap-2">
+                      <input className={cn(fieldCls, "min-w-0 w-full")} type="month" value={x.from} onChange={(e) => up({ from: e.target.value })} aria-label="Início" />
+                      <input className={cn(fieldCls, "min-w-0 w-full")} type="month" value={x.to} onChange={(e) => up({ to: e.target.value })} aria-label="Fim" />
                     </div>
                     <textarea rows={2} className={cn(fieldCls, "h-auto py-2 sm:col-span-2")} placeholder="Atividades e responsabilidades" value={x.description} onChange={(e) => up({ description: e.target.value })} />
                     <button className="justify-self-start text-xs text-dim hover:text-red-400" onClick={() => set({ experience: cv.experience.filter((e) => e.id !== x.id) })}><Trash2 className="inline size-3" /> remover</button>
@@ -86,9 +87,9 @@ export function CvBuilder({ cv, set, title, actions }: { cv: CvData; set: (patch
                     <input className={fieldCls} placeholder="Curso / título" value={x.title} onChange={(e) => up({ title: e.target.value })} data-testid={`cv-edu-title-${i}`} />
                     <input className={fieldCls} placeholder="Instituição" value={x.school} onChange={(e) => up({ school: e.target.value })} />
                     <input className={fieldCls} placeholder="Cidade, país" value={x.city} onChange={(e) => up({ city: e.target.value })} />
-                    <div className="flex gap-2">
-                      <input className={fieldCls} type="month" value={x.from} onChange={(e) => up({ from: e.target.value })} aria-label="Início" />
-                      <input className={fieldCls} type="month" value={x.to} onChange={(e) => up({ to: e.target.value })} aria-label="Fim" />
+                    <div className="grid min-w-0 grid-cols-2 gap-2">
+                      <input className={cn(fieldCls, "min-w-0 w-full")} type="month" value={x.from} onChange={(e) => up({ from: e.target.value })} aria-label="Início" />
+                      <input className={cn(fieldCls, "min-w-0 w-full")} type="month" value={x.to} onChange={(e) => up({ to: e.target.value })} aria-label="Fim" />
                     </div>
                     <button className="justify-self-start text-xs text-dim hover:text-red-400" onClick={() => set({ education: cv.education.filter((e) => e.id !== x.id) })}><Trash2 className="inline size-3" /> remover</button>
                   </div>

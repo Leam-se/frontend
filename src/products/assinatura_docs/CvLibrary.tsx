@@ -84,11 +84,15 @@ export function CvLibrary({ usage }: { usage?: { plan: string | null; cvs_used: 
         set={(p) => { setDraft((d) => ({ ...d, ...p })); setDirty(true); }}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={() => (!dirty || confirm("Descartar alterações não salvas?")) && setOpen(null)} data-testid="cv-back"><ArrowLeft className="size-4" /> Meus Currículos</Button>
             <input className={`${fieldCls} w-44`} value={label} onChange={(e) => { setLabel(e.target.value); setDirty(true); }} aria-label="Nome do currículo" data-testid="cv-label" />
-            <Button variant="outline" onClick={() => downloadPdf({ ...open, label, data: draft })} data-testid="cv-download-pdf"><Download className="size-4" /> Baixar PDF</Button>
             <Button disabled={!dirty || save.isPending} onClick={() => save.mutate()} data-testid="cv-save"><Save className="size-4" /> {dirty ? "Salvar" : "Salvo"}</Button>
           </div>
+        }
+        toolbar={
+          <>
+            <Button variant="outline" onClick={() => (!dirty || confirm("Descartar alterações não salvas?")) && setOpen(null)} data-testid="cv-back"><ArrowLeft className="size-4" /> Meus Currículos</Button>
+            <Button variant="outline" onClick={() => downloadPdf({ ...open, label, data: draft })} data-testid="cv-download-pdf"><Download className="size-4" /> Baixar PDF</Button>
+          </>
         }
       />
     );
