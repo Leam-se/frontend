@@ -1,15 +1,51 @@
 <!doctype html>
 <html lang="pt-BR" class="dark">
   <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="https://customer-assets-lqy194kg.emergentagent.net/job_8589938c-5836-49fb-9e5c-2d1ba61c10a5/artifacts/7f1bcab7de601848_Logotipofavi.png" />
-    <link rel="apple-touch-icon" href="https://customer-assets-lqy194kg.emergentagent.net/job_8589938c-5836-49fb-9e5c-2d1ba61c10a5/artifacts/7f1bcab7de601848_Logotipofavi.png" />
-    <link rel="preload" as="image" href="/logo-xesma.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>xesma.com — Plataforma multi-produto para negócios</title>
-    <meta name="description" content="xesma: Link na Bio com catálogo PIX, Chatbot de atendimento, Marketing Digital e Assinatura de Documentos com Currículo Europeu. Pagamentos em BRL, USD, EUR e Kwanza." />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+
+    <title>Xesma | Soluções em Tecnologia</title>
+    <meta name="title" content="Xesma | Soluções em Tecnologia" />
+    <meta name="description" content="Xesma - Inovação e excelência em tecnologia. Transforme o seu negócio com nossas soluções digitais." />
+    <meta name="robots" content="index, follow" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://xesma.com/" />
+    <meta property="og:title" content="Xesma | Soluções em Tecnologia" />
+    <meta property="og:description" content="Xesma - Inovação e excelência em tecnologia. Transforme o seu negócio com nossas soluções digitais." />
+    <meta property="og:image" content="/showcase-dashboard.png" />
+
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://xesma.com/" />
+    <meta property="twitter:title" content="Xesma | Soluções em Tecnologia" />
+    <meta property="twitter:description" content="Xesma - Inovação e excelência em tecnologia. Transforme o seu negócio com nossas soluções digitais." />
+    <meta property="twitter:image" content="/showcase-dashboard.png" />
+
+    <link rel="icon" type="image/png" href="/logo-xesma.png" />
+    <link rel="apple-touch-icon" href="/logo-xesma.png" />
+    <link rel="manifest" href="/manifest.json" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <script>
+      window.addEventListener("error", function (event) {
+        if (
+          event.error instanceof DOMException &&
+          event.error.name === "DataCloneError" &&
+          event.message &&
+          event.message.includes("PerformanceServerTiming")
+        ) {
+          event.stopImmediatePropagation();
+          event.preventDefault();
+        }
+      }, true);
+    </script>
   </head>
   <body>
+    <noscript>Você precisa ativar o JavaScript para executar este aplicativo.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
